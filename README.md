@@ -92,6 +92,30 @@ docker compose run --rm pipelines python -m pipelines.layers.hansen_layers
 docker compose exec backend python manage.py load_layers
 ```
 
+### Модуль 01–03 (2-р үе шат)
+
+Бүх алхам кэштэй: дахин ажиллуулахад GEE-г дахин тооцохгүй. Загварын картад кодын хувилбар
+бичигдэхийн тулд эхлээд `$env:MFIS_GIT_COMMIT = git rev-parse --short HEAD`.
+
+```powershell
+# 01 ой/ой бус: мөнгөн шошго + RF + 10 км блок CV, дараа нь 30 м газрын зураг, лавлах түүвэр
+docker compose run --rm pipelines python -m pipelines.models.m01_train
+docker compose run --rm pipelines python -m pipelines.models.m01_predict
+docker compose run --rm pipelines python -m pipelines.validation.reference_sample
+# 2 хүн тэмдэглэсний дараа (docs/reference_protocol.md): нарийвчлал, талбай ± 95% CI
+docker compose run --rm pipelines python -m pipelines.validation.m01_accuracy
+docker compose run --rm pipelines python -m pipelines.models.registry
+# 02 өөрчлөлт: dNBR хүнд байдал, LandTrendr эвдрэлийн он
+docker compose run --rm pipelines python -m pipelines.layers.m02_layers severity
+docker compose run --rm pipelines python -m pipelines.layers.m02_layers disturbance
+# 03 эрсдэл: OSM зай, түүвэр, XGBoost (газрын зургийг зөвхөн шалгалт давбал нийтэлнэ)
+docker compose run --rm pipelines python -m pipelines.ingest.osm
+docker compose run --rm pipelines python -m pipelines.models.m03_train
+docker compose run --rm pipelines python -m pipelines.models.m03_predict
+# API-д бүртгэх
+docker compose exec backend sh -c "python manage.py load_layers && python manage.py load_models"
+```
+
 ### Туршилтын бүсийг дахин үүсгэх / солих
 
 ```powershell
@@ -117,8 +141,8 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | Үе | Төлөв |
 | --- | --- |
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
-| 1. Өгөгдлийн урсгал | 1a ✔ Hansen хорогдлын он; 1b–1e GEE, FIRMS хандалт хүлээж байна — [тохируулах заавар](docs/setup_access.md), [төлөвлөгөө](docs/plans/phase1.md) |
-| 2. Модуль 01–03 | — |
+| 1. Өгөгдлийн урсгал | ✔ Hansen, GLO-30, S2 NDVI 2017–2025 (2017–2018 Landsat-аар нөхсөн), 10 м бодит өнгө, FIRMS, ERA5-Land FWI — [төлөвлөгөө](docs/plans/phase1.md) |
+| 2. Модуль 01–03 | 01 ✔ (лавлах түүвэр тэмдэглэгдэхийг хүлээж байна), 02 ✔, 03 ✘ шалгуур хангаагүй — [төлөв](docs/plans/phase2.md) |
 | 3. Нэгтгэл | — |
 | 4. Баталгаажуулалт | — |
 
