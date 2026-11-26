@@ -40,7 +40,8 @@ preprocess:                     # §7.1
 firms:                          # phase 1d ingest (NASA FIRMS area API)
   first_date: "2012-01-20"      # start of VIIRS S-NPP standard processing
   bbox_buffer_deg: 0.1          # download margin around the AOI bounding box
-  min_interval_s: 0.5           # spacing of request starts (limit: 5,000 transactions / 10 min)
+  min_interval_s: 1.0           # spacing of request starts
+  quota_fraction: 0.7           # pause above 70 % of 5,000 transactions / 10 min (a 5-day request ~8)
   workers: 4                    # concurrent requests
 
 landsat:                        # gap filling of S2 NDVI for 2017-2018 (phase 1c)

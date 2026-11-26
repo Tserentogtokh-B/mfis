@@ -97,25 +97,81 @@ def plan(
     return spans
 
 
+class QuotaGuard:
+    """Keep FIRMS usage below ``fraction`` of the 10-minute transaction limit (§11).
+
+    Every ``check_every`` requests the MAP_KEY status is read; above the threshold all workers
+    wait until the rolling window frees budget. One 5-day area request costs several
+    transactions, so request counts alone are not a safe proxy.
+    """
+
+    def __init__(self, key: str, fraction: float, check_every: int = 20) -> None:
+        self.key = key
+        self.fraction = fraction
+        self.check_every = check_every
+        self.count = 0
+        self.lock = threading.Lock()
+
+    def usage(self) -> tuple[int, int]:
+        """(current, limit) transactions in the rolling 10-minute window."""
+        resp = requests.get(
+            f"{BASE}/mapserver/mapkey_status/", params={"MAP_KEY": self.key}, timeout=30
+        )
+        data = resp.json()
+        return int(data.get("current_transactions", 0)), int(data.get("transaction_limit", 5000))
+
+    def wait_for_budget(self, force: bool = False) -> None:
+        """Block until usage is below the threshold (checked every N requests or when forced)."""
+        with self.lock:
+            self.count += 1
+            if not force and self.count % self.check_every:
+                return
+            while True:
+                try:
+                    current, limit = self.usage()
+                except (requests.RequestException, ValueError):
+                    time.sleep(30)
+                    continue
+                if current < self.fraction * limit:
+                    return
+                log.info("FIRMS quota %d/%d: pausing 60 s", current, limit)
+                time.sleep(60)
+
+
 def fetch_window(
-    key: str, source: str, bbox: str, start: date, days: int, cache: Path, *, immutable: bool
+    key: str,
+    source: str,
+    bbox: str,
+    start: date,
+    days: int,
+    cache: Path,
+    *,
+    immutable: bool,
+    guard: QuotaGuard | None = None,
 ) -> str:
     """CSV text for one window (cached)."""
     path = cache / source / f"{start.isoformat()}_{days}.csv"
     if immutable and path.exists():
         return path.read_text(encoding="utf-8")
     url = f"{BASE}/api/area/csv/{key}/{source}/{bbox}/{days}/{start.isoformat()}"
-    for attempt in range(5):
+    attempt = 0
+    while attempt < 5:
+        if guard is not None:
+            guard.wait_for_budget()
         try:
             resp = requests.get(url, timeout=120)
             if resp.status_code == 200 and resp.text.startswith("latitude"):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(resp.text, encoding="utf-8")
                 return resp.text
+            if "transaction limit" in resp.text and guard is not None:
+                guard.wait_for_budget(force=True)  # quota pause does not count as a failure
+                continue
             log.warning("%s %s: HTTP %s %s", source, start, resp.status_code, resp.text[:80])
         except requests.RequestException as exc:
             log.warning("%s %s: %s", source, start, exc.__class__.__name__)
         time.sleep(min(120.0, 5.0 * 2**attempt))
+        attempt += 1
     msg = f"FIRMS window failed: {source} {start}"
     raise RuntimeError(msg)
 
@@ -153,6 +209,7 @@ def main() -> None:
     rows: list[dict[str, str]] = []
     n_req = 0
     n_static = 0
+    guard = QuotaGuard(key, float(cfg["quota_fraction"]))
     limiter = threading.Lock()
     last_start = [0.0]
     min_interval = float(cfg["min_interval_s"])
@@ -166,11 +223,8 @@ def main() -> None:
                 if wait > 0:
                     time.sleep(wait)
                 last_start[0] = time.monotonic()
-        return (
-            source,
-            fetch_window(key, source, bbox, w_start, n, cache, immutable=immutable),
-            cached,
-        )
+        text = fetch_window(key, source, bbox, w_start, n, cache, immutable=immutable, guard=guard)
+        return source, text, cached
 
     jobs: list[tuple[str, date, int, bool]] = []
     for source, start, end in spans:
