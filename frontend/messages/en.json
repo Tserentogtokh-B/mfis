@@ -53,7 +53,7 @@
     "temporal": "Follows year",
     "legend": "Legend",
     "items": {
-      "forest-mask": "Forest mask (10 m)",
+      "forest-mask": "Forest mask (30 m)",
       "tree-species": "Tree species",
       "loss-year": "Year of forest loss",
       "burn-severity": "Burn severity (dNBR)",
@@ -62,7 +62,8 @@
       "health-z": "Health anomaly",
       "suitability": "Reforestation suitability",
       "biomass": "Above-ground biomass",
-      "ndvi-summer": "NDVI (summer composite)"
+      "ndvi-summer": "NDVI (summer composite)",
+      "disturbance-year": "Forest disturbance year (LandTrendr)"
     },
     "on": "Show",
     "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
@@ -108,23 +109,33 @@
     "firesNone": "No detections recorded in {year}",
     "firmsNote": "NASA FIRMS VIIRS (375 m) active-fire detections; dot size = FRP (MW). Forest membership is provisional (Hansen tree cover ≥10%).",
     "calibrationSkill": "Holdout check 2024–2025: RMSE {rmse} (NDVI units).",
-    "lowObsShare": "Low-confidence pixels (< {min} clear observations): {share} of the area."
+    "lowObsShare": "Low-confidence pixels (< {min} clear observations): {share} of the area.",
+    "forest": "Forest",
+    "lowConfidence": "Low confidence: probability 0.4–0.6 or clear observations < {min}",
+    "model": "Model: {model}",
+    "areaFromReference": "Forest area is not counted from pixels: it is estimated from the reference sample (Olofsson 2014) with a 95% confidence interval.",
+    "severityYear": "Summer {prev} → summer {year} (dNBR, Landsat)",
+    "severityNote": "Only forest within MODIS burned area or 1 km of VIIRS detections. Classes: Key & Benson (2006).",
+    "disturbanceUpTo": "Disturbance up to {year}",
+    "disturbanceNote": "LandTrendr: largest drop of the summer NBR series (≥ 0.10), on forest (Hansen 2000 cover ≥ 10%).",
+    "agreement": "Where both detect change, {share} agree with Hansen within ±1 year.",
+    "alsoHansen": "{share} of LandTrendr disturbance is also Hansen loss; the rest may be degradation (partial loss)."
   },
   "modules": {
     "m01": {
       "name": "Forest mapping",
       "question": "How many hectares of forest are in this area?",
-      "pending": "The forest mask and tree-species map are computed from Sentinel-2 in phase 2."
+      "pending": "The forest mask (30 m) is on the map. Forest area (ha, ± 95% CI) follows once two interpreters label the reference sample — never from pixel counts."
     },
     "m02": {
       "name": "Forest change",
       "question": "When and how much forest was lost?",
-      "pending": "Loss year, burn severity and degradation are computed with LandTrendr and dNBR in phase 2."
+      "pending": "Disturbance year (LandTrendr), Hansen loss and burn severity (dNBR) are on the map. Loss area follows after validation with the reference sample."
     },
     "m03": {
       "name": "Fire risk",
       "question": "Which parts are most prone to fire?",
-      "pending": "The fire-susceptibility map and daily FWI are computed in phase 2."
+      "pending": "No active-fire detections in forest in this area. The susceptibility model's validation is shown below."
     },
     "m04": {
       "name": "Forest health",
@@ -259,5 +270,36 @@
   "notFound": {
     "title": "Page not found",
     "back": "Back to home"
+  },
+  "model": {
+    "title": "Model",
+    "card": "Model card",
+    "cardHint": "Purpose, data, metrics, limitations and when not to use it.",
+    "loading": "Loading model card…",
+    "error": "Could not load the model card.",
+    "trained": "Trained: {date}",
+    "n": "n = {n}",
+    "target": "Target: {target}",
+    "targetValue": {
+      "oa_reference": "OA ≥ {value} (reference sample)",
+      "holdout_roc_auc": "ROC-AUC ≥ {value} (temporal holdout)"
+    },
+    "targetState": {
+      "met": "met",
+      "notMet": "not met",
+      "pending": "waiting for the reference sample"
+    },
+    "reference": "Reference sample: {labelled} of {planned} labelled",
+    "notPublished": "Map not published: validation did not show skill above chance, so it could mislead decisions.",
+    "validation": {
+      "oa_vs_silver_labels": "OA — silver labels, 10 km block CV",
+      "f1_forest_vs_silver_labels": "F1 (forest) — silver labels",
+      "oa_reference": "OA — reference sample, area-weighted",
+      "holdout_roc_auc": "ROC-AUC — temporal holdout",
+      "loyo_roc_auc": "ROC-AUC — leave-one-fire-year-out CV"
+    }
+  },
+  "metricKeys": {
+    "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)"
   }
 }

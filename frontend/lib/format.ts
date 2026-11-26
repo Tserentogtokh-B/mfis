@@ -21,8 +21,8 @@ const MN_MONTHS = [
 ] as const;
 
 const UNIT_LABELS: Record<AppLocale, Record<string, string>> = {
-  mn: { ha: "га", km2: "км²", pct: "%", mg_ha: "Mg/га", t_co2e: "t CO₂e", t_c_ha: "t C/га" },
-  en: { ha: "ha", km2: "km²", pct: "%", mg_ha: "Mg/ha", t_co2e: "t CO₂e", t_c_ha: "t C/ha" },
+  mn: { ha: "га", km2: "км²", pct: "%", mg_ha: "Mg/га", t_co2e: "t CO₂e", t_c_ha: "t C/га", count: "илрэл" },
+  en: { ha: "ha", km2: "km²", pct: "%", mg_ha: "Mg/ha", t_co2e: "t CO₂e", t_c_ha: "t C/ha", count: "detections" },
 };
 
 const numberFormats = new Map<string, Intl.NumberFormat>();

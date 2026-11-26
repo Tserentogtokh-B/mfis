@@ -127,6 +127,23 @@ export function sampleRamp(stops: readonly string[], n: number): string[] {
  * TiTiler discrete colormap ({value: [r, g, b, a]}) for integer classes `min..max`.
  * Values above `visibleMax` are fully transparent (used to filter loss years by the timeline).
  */
+/** Pixels flagged as low confidence (§6.3, §9.4): grey overlay drawn above class layers. */
+export const LOW_CONFIDENCE = { color: "#52525B", opacity: 0.55 } as const;
+
+/** One RGBA entry per class value; `opacity` (0-1) is baked into the alpha channel. */
+export function classColormap(
+  classes: readonly { value: number; color: string }[],
+  opacity = 1,
+): Record<string, [number, number, number, number]> {
+  const alpha = Math.round(Math.min(1, Math.max(0, opacity)) * 255);
+  return Object.fromEntries(
+    classes.map(({ value, color }) => {
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16));
+      return [String(value), [r, g, b, alpha] as [number, number, number, number]];
+    }),
+  );
+}
+
 export function discreteColormap(
   colors: readonly string[],
   min: number,

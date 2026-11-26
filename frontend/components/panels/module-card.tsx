@@ -4,6 +4,7 @@ import { BookOpen, ChevronDown, Database, FileDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { MetricValue } from "@/components/panels/metric-value";
+import { ModelBriefBlock } from "@/components/panels/model-brief";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -76,6 +77,8 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
             <p className="text-[13px] leading-snug">{t(`modules.${summary.module}.pending`)}</p>
           </div>
         )}
+
+        {summary.model && <ModelBriefBlock module={summary.module} brief={summary.model} />}
 
         <Collapsible>
           <CollapsibleTrigger asChild>

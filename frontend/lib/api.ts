@@ -64,6 +64,37 @@ export const AoiCollectionSchema = z.object({
 export const ModuleIdSchema = z.enum(["m01", "m02", "m03", "m04", "m05", "m06", "m07"]);
 export type ModuleId = z.infer<typeof ModuleIdSchema>;
 
+const ValidationItemSchema = z.object({
+  key: z.string(),
+  value: z.number(),
+  ci95: z.tuple([z.number(), z.number()]).nullable(),
+  n: z.number().nullable(),
+});
+export type ValidationItem = z.infer<typeof ValidationItemSchema>;
+
+/** Headline validation of the latest registered model (pipelines/models/registry.py). */
+export const ModelBriefSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  trained_at: z.string(),
+  confidence: z.enum(["high", "medium", "low"]),
+  meets_target: z.boolean().nullable(),
+  target: z.object({ key: z.string(), value: z.number() }).optional(),
+  validation: z.array(ValidationItemSchema),
+  reference_sample: z.object({ planned: z.number(), labelled: z.number() }).optional(),
+  map_published: z.boolean(),
+});
+export type ModelBrief = z.infer<typeof ModelBriefSchema>;
+
+export const ModelCardSchema = z.object({
+  module: z.string(),
+  name: z.string(),
+  version: z.string(),
+  trained_at: z.string(),
+  card_md: z.string(),
+});
+export type ModelCard = z.infer<typeof ModelCardSchema>;
+
 export const ModuleSummarySchema = z.object({
   module: ModuleIdSchema,
   slug: z.string(),
@@ -73,6 +104,7 @@ export const ModuleSummarySchema = z.object({
   computed_at: z.string().nullable(),
   metrics: z.array(MetricSchema),
   layers: z.array(z.string()),
+  model: ModelBriefSchema.nullable().optional(),
 });
 export type ModuleSummary = z.infer<typeof ModuleSummarySchema>;
 
@@ -153,6 +185,13 @@ export const LayerSchema = z.object({
       label_max: z.string().optional(),
       source: z.string().optional(),
       low_obs_share: z.number().optional(),
+      low_confidence_bidx: z.number().optional(),
+      low_confidence_share: z.number().optional(),
+      low_confidence_min_obs: z.number().optional(),
+      model: z.string().optional(),
+      class_share: z.record(z.string(), z.number()).optional(),
+      year_agreement_where_both: z.number().nullable().optional(),
+      landtrendr_pixels_also_hansen: z.number().nullable().optional(),
       n_obs_median: z.number().optional(),
       min_obs: z.number().optional(),
       calibration: z
@@ -234,6 +273,8 @@ export const api = {
     }),
   layers: (signal?: AbortSignal) => request("/layers", z.array(LayerSchema), { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
+  modelCard: (module: string, signal?: AbortSignal) =>
+    request(`/models/${module}/card`, ModelCardSchema, { signal }),
   sources: (signal?: AbortSignal) =>
     request("/sources", z.object({ sources: z.array(SourceSchema) }), { signal }),
   glossary: (signal?: AbortSignal) =>

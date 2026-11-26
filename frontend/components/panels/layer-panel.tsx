@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MapLayer } from "@/lib/api";
-import { MODULE_CATALOG, RAMPS } from "@/lib/catalog";
-import { AOI_STYLE, sampleRamp } from "@/lib/palettes";
+import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, type ClassEntry } from "@/lib/catalog";
+import { AOI_STYLE, LOW_CONFIDENCE, sampleRamp } from "@/lib/palettes";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
 import { useFireSummary, useLayers } from "@/lib/queries";
@@ -65,6 +65,69 @@ function FiresDetail() {
   );
 }
 
+/** Class legend (forest mask, burn severity, susceptibility) with shares and notes. */
+function ClassLegendDetail({
+  layer,
+  classes,
+  opacity,
+}: {
+  layer: MapLayer;
+  classes: readonly ClassEntry[];
+  opacity: number;
+}) {
+  const t = useTranslations();
+  const locale = useAppLocale();
+  const legend = layer.legend_json;
+  const shares = legend.class_share;
+  return (
+    <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
+      <ul className="flex flex-col gap-1">
+        {classes.map((c) => (
+          <li key={c.value} className="flex items-center gap-2 tabular-nums">
+            <span
+              aria-hidden
+              className="size-3 shrink-0 rounded-[3px] ring-1 ring-black/10 dark:ring-white/15"
+              style={{ background: c.color, opacity }}
+            />
+            <span className="flex-1">{t(`legend.${c.labelKey as "forest"}`)}</span>
+            {shares?.[String(c.value)] !== undefined && (
+              <span className="text-muted-foreground">{formatPercent(shares[String(c.value)], locale)}</span>
+            )}
+          </li>
+        ))}
+        {legend.low_confidence_bidx !== undefined && (
+          <li className="flex items-center gap-2 tabular-nums">
+            <span
+              aria-hidden
+              className="size-3 shrink-0 rounded-[3px] ring-1 ring-black/10"
+              style={{ background: LOW_CONFIDENCE.color, opacity: LOW_CONFIDENCE.opacity }}
+            />
+            <span className="flex-1">
+              {t("legend.lowConfidence", { min: legend.low_confidence_min_obs ?? 3 })}
+            </span>
+            {legend.low_confidence_share !== undefined && (
+              <span className="text-muted-foreground">{formatPercent(legend.low_confidence_share, locale)}</span>
+            )}
+          </li>
+        )}
+      </ul>
+      {layer.slug === "burn-severity" && layer.year !== null && (
+        <p className="font-medium">{t("legend.severityYear", { prev: layer.year - 1, year: layer.year })}</p>
+      )}
+      {layer.slug === "burn-severity" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.severityNote")}</p>
+      )}
+      {legend.model && <p>{t("legend.model", { model: legend.model })}</p>}
+      {layer.slug === "forest-mask" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.areaFromReference")}</p>
+      )}
+      <p className="text-muted-foreground border-t pt-1.5 leading-snug">
+        © {layer.source_attribution} · {layer.license}
+      </p>
+    </div>
+  );
+}
+
 /** Legend, time filter and attribution for a switched-on layer (§4.3, §6.4). */
 function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[] }) {
   const t = useTranslations();
@@ -78,6 +141,10 @@ function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[]
     );
   }
   const legend = layer.legend_json;
+  const classLegend = CLASS_LEGENDS[layer.slug];
+  if (legend.type === "classes" && classLegend) {
+    return <ClassLegendDetail layer={layer} classes={classLegend.classes} opacity={classLegend.opacity} />;
+  }
   const [min, max] = legend.rescale ?? [0, 1];
   const offset = legend.value_offset ?? 0;
   const ramp = RAMPS[legend.colormap ?? layer.palette] ?? [];
@@ -130,7 +197,26 @@ function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[]
         </p>
       )}
       {cumulative && (
-        <p className="font-medium">{t("legend.lossUpTo", { year: Math.min(year, max + offset) })}</p>
+        <p className="font-medium">
+          {t(layer.slug === "disturbance-year" ? "legend.disturbanceUpTo" : "legend.lossUpTo", {
+            year: Math.min(year, max + offset),
+          })}
+        </p>
+      )}
+      {layer.slug === "disturbance-year" && (
+        <>
+          <p className="text-muted-foreground leading-snug">{t("legend.disturbanceNote")}</p>
+          {typeof legend.year_agreement_where_both === "number" && (
+            <p className="tabular-nums">
+              {t("legend.agreement", { share: formatPercent(legend.year_agreement_where_both, locale) })}
+            </p>
+          )}
+          {typeof legend.landtrendr_pixels_also_hansen === "number" && (
+            <p className="tabular-nums">
+              {t("legend.alsoHansen", { share: formatPercent(legend.landtrendr_pixels_also_hansen, locale) })}
+            </p>
+          )}
+        </>
       )}
       {layer.slug === "loss-year" && (
         <p className="text-muted-foreground leading-snug">{t("layers.reference")}</p>

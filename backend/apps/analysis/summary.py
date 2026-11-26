@@ -1,7 +1,13 @@
 """AOI summary: one card per module in the unified metric format (CLAUDE.md §9.1, §10).
 
-Phase 0 has no computed results yet, so modules report ``status = "not_computed"`` (or
-``"planned"`` for phase-2 modules) and carry no numbers — numbers are never invented.
+Numbers come only from measured data or registered model runs, never invented:
+
+* ``metrics`` — AOI-specific measured quantities (e.g. VIIRS forest fire detections inside
+  the AOI, computed live in PostGIS) or results of a finished ``analysis_run``;
+* ``model`` — the latest registered model's brief (headline validation numbers, confidence,
+  acceptance target; written by ``pipelines/models/registry.py``).
+
+A module with neither stays ``not_computed`` (``planned`` for later-phase modules).
 """
 
 from __future__ import annotations
@@ -9,12 +15,17 @@ from __future__ import annotations
 from typing import Any
 
 from django.conf import settings
+from django.db.models import Count, Max
+from django.db.models.functions import ExtractYear
 from django.utils import timezone
 
-from apps.analysis.models import AnalysisRun
+from apps.analysis.models import AnalysisRun, ModelRegistry
 from apps.aoi.models import Aoi
 from apps.common.modules import MODULES
+from apps.fires.models import FireEvent
 from apps.layers.models import Layer
+
+CONFIDENT_FIRES = ("n", "h")  # VIIRS nominal + high (§7.4)
 
 
 def aoi_area_metric(aoi: Aoi) -> dict[str, Any]:
@@ -36,6 +47,58 @@ def aoi_area_metric(aoi: Aoi) -> dict[str, Any]:
     }
 
 
+def forest_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
+    """VIIRS forest fire detections (confidence n/h) inside the AOI, all years."""
+    qs = FireEvent.objects.filter(
+        geom__within=aoi.geom, in_forest=True, confidence__in=CONFIDENT_FIRES
+    )
+    agg = qs.aggregate(n=Count("id"), last=Max("acq_datetime"))
+    if not agg["n"]:
+        return None
+    by_year = (
+        qs.annotate(year=ExtractYear("acq_datetime"))
+        .values("year")
+        .annotate(n=Count("id"))
+        .order_by("-n", "year")
+    )
+    top = by_year[0]
+    share = top["n"] / agg["n"]
+    return {
+        "key": "forest_fire_detections",
+        "value": float(agg["n"]),
+        "unit": "count",
+        "ci95": None,
+        "confidence": "medium",
+        "as_of": agg["last"].date().isoformat(),
+        "method": "NASA FIRMS VIIRS 375 m (n/h); forest = Hansen treecover2000 >= 10 %",
+        "sources": ["firms_viirs", "hansen_gfc"],
+        "explanation_mn": (
+            f"Хамгийн олон нь {top['year']} онд: {top['n']:,} илрэл ({share:.0%}). VIIRS нь үүл,"
+            " жижиг болон газрын түймрийг алгасаж болно."
+        ),
+        "explanation_en": (
+            f"Most in {top['year']}: {top['n']:,} detections ({share:.0%}). VIIRS can miss fires"
+            " under cloud and small or ground fires."
+        ),
+    }
+
+
+def model_brief(module: str) -> dict[str, Any] | None:
+    """Latest registered model of ``module`` with its validation brief."""
+    model = ModelRegistry.objects.filter(module=module).order_by("-trained_at").first()
+    if model is None or "brief" not in model.metrics_json:
+        return None
+    return {
+        "name": model.name,
+        "version": model.version,
+        "trained_at": model.trained_at.isoformat(),
+        **model.metrics_json["brief"],
+    }
+
+
+MEASURED: dict[str, Any] = {"m03": forest_fire_metric}
+
+
 def build_summary(aoi: Aoi) -> dict[str, Any]:
     """Summary payload consumed directly by the right-hand panel."""
     latest: dict[str, AnalysisRun] = {}
@@ -49,13 +112,19 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
     modules = []
     for info in MODULES:
         run = latest.get(info.id.value)
+        model = model_brief(info.id.value)
+        measured = MEASURED.get(info.id.value)
         if run is not None and run.result_json:
             module_status = "ready"
             metrics = list(run.result_json.get("metrics", []))
             as_of = run.finished_at.isoformat() if run.finished_at else None
         else:
-            module_status = "not_computed" if info.mvp else "planned"
-            metrics = []
+            metric = measured(aoi) if measured else None
+            metrics = [metric] if metric else []
+            ready = bool(metrics) or model is not None or info.id.value in layer_slugs
+            module_status = (
+                "ready" if ready and info.mvp else ("not_computed" if info.mvp else "planned")
+            )
             as_of = None
         modules.append(
             {
@@ -67,6 +136,7 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
                 "computed_at": as_of,
                 "metrics": metrics,
                 "layers": sorted(layer_slugs.get(info.id.value, [])),
+                "model": model,
             }
         )
     return {

@@ -25,6 +25,11 @@ export function MetricValue({ metric, size = "lg" }: { metric: Metric; size?: "l
 
   return (
     <div className="flex flex-col gap-2" data-metric={metric.key}>
+      {t.has(`metricKeys.${metric.key}` as "metricKeys.forest_fire_detections") && (
+        <span className="text-muted-foreground text-xs">
+          {t(`metricKeys.${metric.key}` as "metricKeys.forest_fire_detections")}
+        </span>
+      )}
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span
           className={cn(

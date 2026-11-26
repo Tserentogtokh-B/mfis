@@ -22,6 +22,7 @@ export type LegendSpec =
   | { kind: "point"; color: string };
 
 export type LayerSlug =
+  | "disturbance-year"
   | "forest-mask"
   | "ndvi-summer"
   | "tree-species"
@@ -67,6 +68,11 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   {
     id: "m02",
     layers: [
+      {
+        slug: "disturbance-year",
+        legend: { kind: "ramp", colormap: COLORMAPS.lossYear },
+        temporal: true,
+      },
       { slug: "loss-year", legend: { kind: "ramp", colormap: COLORMAPS.lossYear }, temporal: true },
       {
         slug: "burn-severity",
@@ -109,6 +115,29 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   },
   { id: "m07", layers: [], datasets: [] },
 ];
+
+export type ClassEntry = { value: number; color: string; labelKey: string };
+
+/**
+ * Raster value -> colour and legend label for class layers (`legend_json.type === "classes"`).
+ * Colours live in palettes.ts (§6.3); the pipelines only publish the class values.
+ */
+export const CLASS_LEGENDS: Partial<
+  Record<string, { classes: readonly ClassEntry[]; opacity: number }>
+> = {
+  "forest-mask": {
+    classes: [{ value: 1, color: FOREST_MASK.color, labelKey: "forest" }],
+    opacity: FOREST_MASK.opacity,
+  },
+  "burn-severity": {
+    classes: DNBR_SEVERITY.map((c, i) => ({ value: i, color: c.color, labelKey: c.labelKey })),
+    opacity: 1,
+  },
+  "fire-susceptibility": {
+    classes: FIRE_RISK.map((c, i) => ({ value: i + 1, color: c.color, labelKey: c.labelKey })),
+    opacity: 1,
+  },
+};
 
 export const MVP_MODULES: readonly ModuleId[] = ["m01", "m02", "m03"];
 export const LATER_MODULES: readonly ModuleId[] = ["m04", "m05", "m06"];

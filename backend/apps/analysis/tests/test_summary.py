@@ -51,6 +51,48 @@ def test_summary_404(api: APIClient) -> None:
 
 def test_model_card_errors(api: APIClient) -> None:
     resp = api.get("/api/v1/models/m01/card")
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert resp.json()["code"] == "model_not_registered"
     assert api.get("/api/v1/models/m99/card").json()["code"] == "unknown_module"
+
+
+def test_summary_carries_model_brief_and_measured_fires(api: APIClient) -> None:
+    from django.contrib.gis.geos import Point
+
+    from apps.analysis.models import ModelRegistry
+    from apps.fires.models import FireEvent
+
+    aoi_id = _new_aoi(api)
+    ModelRegistry.objects.create(
+        module="m03",
+        name="m03_xgb_susceptibility",
+        version="v2",
+        trained_at="2026-11-27T00:00:00Z",
+        metrics_json={
+            "brief": {
+                "confidence": "low",
+                "meets_target": False,
+                "validation": [{"key": "holdout_roc_auc", "value": 0.31, "ci95": [0.23, 0.4]}],
+                "map_published": False,
+            }
+        },
+        artifact_path="x",
+        card_md="# card",
+    )
+    for i, (conf, forest) in enumerate([("n", True), ("h", True), ("l", True), ("n", False)]):
+        FireEvent.objects.create(
+            source="VIIRS_NOAA20_SP",
+            acq_datetime=f"2019-04-{10 + i:02d}T05:00:00Z",
+            confidence=conf,
+            in_forest=forest,
+            geom=Point(110.05, 48.05, srid=4326),
+        )
+    body = api.get(f"/api/v1/aoi/{aoi_id}/summary").json()
+    m03 = next(m for m in body["modules"] if m["module"] == "m03")
+    assert m03["status"] == "ready"
+    assert m03["model"]["name"] == "m03_xgb_susceptibility"
+    assert m03["model"]["map_published"] is False
+    metric = m03["metrics"][0]
+    assert metric["key"] == "forest_fire_detections"
+    assert metric["value"] == 2  # low confidence and non-forest detections excluded
+    assert MetricSerializer(data=metric).is_valid()

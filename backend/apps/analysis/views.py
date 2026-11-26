@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from apps.analysis.models import ModelRegistry
 from apps.analysis.summary import build_summary
 from apps.aoi.models import Aoi
-from apps.common.exceptions import DomainError
+from apps.common.exceptions import DomainError, DomainNotFoundError
 from apps.common.modules import Module
 
 
@@ -35,7 +35,7 @@ class ModelCardView(APIView):
             raise DomainError("unknown_module", f"Unknown module {module!r}.", module=module)
         model = ModelRegistry.objects.filter(module=module).order_by("-trained_at").first()
         if model is None:
-            raise DomainError(
+            raise DomainNotFoundError(
                 "model_not_registered", f"No model registered for {module} yet.", module=module
             )
         return Response(
