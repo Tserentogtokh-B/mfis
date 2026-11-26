@@ -1,0 +1,189 @@
+"""Shared helpers: clip a geographic raster to the AOI, reproject to UTM, write a COG, register it.
+
+Layers are described in ``data/cog/layers.json`` (a manifest), which the backend loads with
+``manage.py load_layers``. Keeping the manifest file-based decouples pipelines from Django.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import rasterio
+from rasterio.enums import Resampling
+from rasterio.features import geometry_mask
+from rasterio.io import MemoryFile
+from rasterio.merge import merge
+from rasterio.transform import Affine
+from rasterio.warp import calculate_default_transform, reproject, transform_geom
+from rio_cogeo.cogeo import cog_translate, cog_validate
+from rio_cogeo.profiles import cog_profiles
+from shapely.geometry import mapping
+from shapely.geometry.base import BaseGeometry
+
+from pipelines.common.config import data_dir
+
+log = logging.getLogger(__name__)
+
+MANIFEST_NAME = "layers.json"
+
+
+@dataclass(frozen=True, slots=True)
+class LayerRecord:
+    """One entry of ``data/cog/layers.json`` (mirrors the backend ``layer`` table, §10)."""
+
+    module: str
+    slug: str
+    title_mn: str
+    title_en: str
+    unit: str
+    cog_path: str
+    dataset_version: str
+    source_attribution: str
+    license: str
+    palette: str
+    legend_json: dict[str, Any] = field(default_factory=dict)
+    year: int | None = None
+    date_start: str | None = None
+    date_end: str | None = None
+    sha256: str = ""
+
+
+def cog_dir() -> Path:
+    """Root folder of Cloud-Optimized GeoTIFFs (served read-only by TiTiler at /data/cog)."""
+    return data_dir() / "cog"
+
+
+def sha256_file(path: Path) -> str:
+    """Hex SHA-256 of a file (used to prove reruns are identical)."""
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def clip_reproject(
+    sources: list[Path],
+    aoi: BaseGeometry,
+    dst_crs: str,
+    resolution_m: float,
+    *,
+    nodata: int,
+    outside_value: int,
+    buffer_deg: float = 0.01,
+) -> tuple[np.ndarray, Affine]:
+    """Mosaic EPSG:4326 tiles over the AOI, reproject (nearest) and mask outside the AOI.
+
+    Args:
+        sources: GeoTIFF tiles in EPSG:4326 covering the AOI.
+        aoi: AOI polygon in EPSG:4326.
+        dst_crs: Storage CRS (local UTM, CLAUDE.md §3).
+        resolution_m: Output pixel size in metres.
+        nodata: Nodata value of the output.
+        outside_value: Value written outside the AOI (usually ``nodata``).
+        buffer_deg: Read margin around the AOI bounds.
+
+    Returns:
+        (array, transform) in ``dst_crs``.
+    """
+    minx, miny, maxx, maxy = aoi.bounds
+    bounds = (minx - buffer_deg, miny - buffer_deg, maxx + buffer_deg, maxy + buffer_deg)
+    readers = [rasterio.open(p) for p in sources]
+    try:
+        src_arr, src_transform = merge(readers, bounds=bounds, nodata=nodata)
+        src_crs = readers[0].crs
+        dtype = readers[0].dtypes[0]
+    finally:
+        for r in readers:
+            r.close()
+    src = src_arr[0]
+    height, width = src.shape
+    dst_transform, dst_w, dst_h = calculate_default_transform(
+        src_crs, dst_crs, width, height, *bounds, resolution=resolution_m
+    )
+    dst = np.full((dst_h, dst_w), nodata, dtype=dtype)
+    reproject(
+        src,
+        dst,
+        src_transform=src_transform,
+        src_crs=src_crs,
+        src_nodata=nodata,
+        dst_transform=dst_transform,
+        dst_crs=dst_crs,
+        dst_nodata=nodata,
+        resampling=Resampling.nearest,
+    )
+    aoi_dst = transform_geom("EPSG:4326", dst_crs, mapping(aoi))
+    outside = geometry_mask([aoi_dst], out_shape=dst.shape, transform=dst_transform)
+    dst[outside] = outside_value
+    return dst, dst_transform
+
+
+def write_cog(
+    array: np.ndarray,
+    transform: Affine,
+    crs: str,
+    dest: Path,
+    *,
+    nodata: int,
+    tags: dict[str, str] | None = None,
+) -> Path:
+    """Write a single-band deflate COG with internal overviews (nearest) and validate it."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    profile = {
+        "driver": "GTiff",
+        "height": array.shape[0],
+        "width": array.shape[1],
+        "count": 1,
+        "dtype": str(array.dtype),
+        "crs": crs,
+        "transform": transform,
+        "nodata": nodata,
+    }
+    cog_profile = dict(cog_profiles.get("deflate"))  # type: ignore[no-untyped-call]
+    cog_profile.update({"blockxsize": 512, "blockysize": 512})
+    with MemoryFile() as mem:
+        with mem.open(**profile) as tmp:
+            tmp.write(array, 1)
+            if tags:
+                tmp.update_tags(**tags)
+        with mem.open() as tmp:
+            cog_translate(
+                tmp,
+                str(dest),
+                cog_profile,
+                overview_resampling="nearest",
+                in_memory=True,
+                quiet=True,
+                # Fixed creation options keep reruns byte-identical (no timestamps).
+                config={"GDAL_TIFF_INTERNAL_MASK": True},
+            )
+    is_valid, errors, _warnings = cog_validate(str(dest))
+    if not is_valid:
+        msg = f"invalid COG {dest}: {errors}"
+        raise RuntimeError(msg)
+    log.info("wrote COG %s (%dx%d)", dest, array.shape[1], array.shape[0])
+    return dest
+
+
+def update_manifest(records: list[LayerRecord]) -> Path:
+    """Upsert records (by slug + year) into ``data/cog/layers.json``."""
+    path = cog_dir() / MANIFEST_NAME
+    existing: list[dict[str, Any]] = []
+    if path.exists():
+        existing = json.loads(path.read_text(encoding="utf-8"))["layers"]
+    keyed = {(r["slug"], r.get("year")): r for r in existing}
+    for rec in records:
+        keyed[(rec.slug, rec.year)] = asdict(rec)
+    layers = sorted(keyed.values(), key=lambda r: (r["module"], r["slug"], r.get("year") or 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"layers": layers}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+    return path

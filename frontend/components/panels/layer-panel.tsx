@@ -8,8 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { MODULE_CATALOG } from "@/lib/catalog";
-import { AOI_STYLE } from "@/lib/palettes";
+import type { MapLayer } from "@/lib/api";
+import { MODULE_CATALOG, RAMPS } from "@/lib/catalog";
+import { AOI_STYLE, sampleRamp } from "@/lib/palettes";
+import { useLayers } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -26,11 +28,54 @@ function ModuleNumber({ id, className }: { id: string; className?: string }) {
   );
 }
 
+/** Legend, time filter and attribution for a switched-on layer (§4.3, §6.4). */
+function LayerDetail({ layer }: { layer: MapLayer }) {
+  const t = useTranslations();
+  const year = useDashboard((s) => s.year);
+  const legend = layer.legend_json;
+  const [min, max] = legend.rescale ?? [0, 1];
+  const offset = legend.value_offset ?? 0;
+  const ramp = RAMPS[legend.colormap ?? layer.palette] ?? [];
+  const colors = ramp.length ? sampleRamp(ramp, Math.max(2, max - min + 1)) : [];
+  const cumulative = legend.temporal === "cumulative";
+  const visible = cumulative ? year - offset : max;
+  return (
+    <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
+      <div className="flex h-3 overflow-hidden rounded-[3px] ring-1 ring-black/10 dark:ring-white/15" aria-hidden>
+        {colors.map((c, i) => (
+          <span
+            key={c + i}
+            className="h-full flex-1"
+            style={{ background: c, opacity: min + i <= visible ? 1 : 0.15 }}
+          />
+        ))}
+      </div>
+      <div className="text-muted-foreground flex justify-between tabular-nums">
+        <span>{min + offset}</span>
+        <span>{max + offset}</span>
+      </div>
+      {cumulative && (
+        <p className="font-medium">{t("legend.lossUpTo", { year: Math.min(year, max + offset) })}</p>
+      )}
+      {layer.slug === "loss-year" && (
+        <p className="text-muted-foreground leading-snug">{t("layers.reference")}</p>
+      )}
+      <p className="text-muted-foreground border-t pt-1.5 leading-snug">
+        © {layer.source_attribution} · {layer.license}
+      </p>
+    </div>
+  );
+}
+
 /** Body of the layer panel, shared by the desktop sidebar and the mobile sheet. */
 export function LayerPanelContent() {
   const t = useTranslations();
   const showBoundaries = useDashboard((s) => s.showBoundaries);
   const setShowBoundaries = useDashboard((s) => s.setShowBoundaries);
+  const active = useDashboard((s) => s.activeLayers);
+  const toggleLayer = useDashboard((s) => s.toggleLayer);
+  const layers = useLayers();
+  const available = new Map((layers.data ?? []).map((l) => [l.slug, l]));
 
   return (
     <div className="flex flex-col gap-5 p-3">
@@ -61,42 +106,68 @@ export function LayerPanelContent() {
         </label>
       </section>
 
-      {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => (
-        <section key={module.id} aria-labelledby={`mod-${module.id}`} className="flex flex-col gap-1">
-          <h3 id={`mod-${module.id}`} className="flex items-center gap-2 px-1 pb-1 text-[13px] font-semibold">
-            <ModuleNumber id={module.id} />
-            <span className="min-w-0 flex-1 truncate">{t(`modules.${module.id}.name`)}</span>
-            <Badge variant="outline" className="text-muted-foreground h-5 px-1.5 text-[10px] font-medium">
-              {t("layers.notReady")}
-            </Badge>
-          </h3>
-          <ul className="flex flex-col gap-0.5">
-            {module.layers.map((layer) => (
-              <li key={layer.slug}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div className="text-foreground/75 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3" tabIndex={0}>
-                      <LegendSwatch spec={layer.legend} />
-                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className="truncate">{t(`layers.items.${layer.slug}`)}</span>
-                        {layer.temporal && (
-                          <Clock
-                            className="text-muted-foreground size-3 shrink-0"
-                            aria-label={t("layers.temporal")}
-                          />
-                        )}
-                      </span>
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-56">
-                    {t("layers.notReadyHint")}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => {
+        const ready = module.layers.some((l) => available.has(l.slug));
+        return (
+          <section key={module.id} aria-labelledby={`mod-${module.id}`} className="flex flex-col gap-1">
+            <h3 id={`mod-${module.id}`} className="flex items-center gap-2 px-1 pb-1 text-[13px] font-semibold">
+              <ModuleNumber id={module.id} />
+              <span className="min-w-0 flex-1 truncate">{t(`modules.${module.id}.name`)}</span>
+              {!ready && (
+                <Badge variant="outline" className="text-muted-foreground h-5 px-1.5 text-[10px] font-medium">
+                  {t("layers.notReady")}
+                </Badge>
+              )}
+            </h3>
+            <ul className="flex flex-col gap-0.5">
+              {module.layers.map((spec) => {
+                const layer = available.get(spec.slug);
+                const name = t(`layers.items.${spec.slug}`);
+                const label = (
+                  <>
+                    <LegendSwatch spec={spec.legend} />
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="truncate">{name}</span>
+                      {spec.temporal && (
+                        <Clock className="text-muted-foreground size-3 shrink-0" aria-label={t("layers.temporal")} />
+                      )}
+                    </span>
+                  </>
+                );
+                if (!layer) {
+                  return (
+                    <li key={spec.slug}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div
+                            className="text-foreground/60 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3"
+                            tabIndex={0}
+                          >
+                            {label}
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-56">
+                          {t("layers.notReadyHint")}
+                        </TooltipContent>
+                      </Tooltip>
+                    </li>
+                  );
+                }
+                const on = active.includes(spec.slug);
+                return (
+                  <li key={spec.slug} className="flex flex-col">
+                    <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 font-medium">
+                      {label}
+                      <Switch checked={on} onCheckedChange={() => toggleLayer(spec.slug)} aria-label={name} />
+                    </label>
+                    {on && <LayerDetail layer={layer} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

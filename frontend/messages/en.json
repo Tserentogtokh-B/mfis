@@ -62,7 +62,9 @@
       "health-z": "Health anomaly",
       "suitability": "Reforestation suitability",
       "biomass": "Above-ground biomass"
-    }
+    },
+    "on": "Show",
+    "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting."
   },
   "legend": {
     "dnbr": {
@@ -91,7 +93,9 @@
     "lowValue": "Low",
     "highValue": "High",
     "stress": "Stress",
-    "healthy": "Normal"
+    "healthy": "Normal",
+    "lossUpTo": "Loss up to {year}",
+    "noLoss": "No loss"
   },
   "modules": {
     "m01": {
@@ -186,7 +190,8 @@
     "pause": "Pause",
     "prev": "Previous year",
     "next": "Next year",
-    "noTemporal": "No time-dependent layer is active yet"
+    "noTemporal": "No time-dependent layer is active yet",
+    "activeLoss": "Forest loss shown: 2001–{year}"
   },
   "map": {
     "label": "Mongolia forest map",

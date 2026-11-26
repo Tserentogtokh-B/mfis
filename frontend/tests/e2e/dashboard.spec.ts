@@ -51,3 +51,16 @@ test.describe("dashboard", () => {
     await expect(sheet.getByRole("heading", { name: "Хэнтий — туршилтын бүс" })).toBeVisible();
   });
 });
+
+test("loss-year layer follows the timeline (when registered)", async ({ page, request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
+  const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string }[];
+  test.skip(!layers.some((l) => l.slug === "loss-year"), "Hansen layer not built in this environment");
+  await page.goto("/mn");
+  await page.getByRole("switch", { name: "Ой хорогдсон он" }).click();
+  await expect(page.getByText("2025 он хүртэлх хорогдол")).toBeVisible();
+  const slider = page.getByRole("slider");
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(page.getByText("2001 он хүртэлх хорогдол")).toBeVisible();
+});

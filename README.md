@@ -82,6 +82,13 @@ docker compose stop frontend
 cd frontend; npm run dev
 ```
 
+### Давхарга бүтээх (Hansen лавлах)
+
+```powershell
+docker compose run --rm pipelines python -m pipelines.layers.hansen_layers
+docker compose exec backend python manage.py load_layers
+```
+
 ### Туршилтын бүсийг дахин үүсгэх / солих
 
 ```powershell
@@ -107,7 +114,7 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | Үе | Төлөв |
 | --- | --- |
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
-| 1. Өгөгдлийн урсгал | GEE эрх, FIRMS түлхүүр хүлээж байна |
+| 1. Өгөгдлийн урсгал | 1a ✔ Hansen хорогдлын он (COG + TiTiler + оны шүүлт); 1b–1e GEE эрх, FIRMS түлхүүр хүлээж байна — [төлөвлөгөө](docs/plans/phase1.md) |
 | 2. Модуль 01–03 | — |
 | 3. Нэгтгэл | — |
 | 4. Баталгаажуулалт | — |

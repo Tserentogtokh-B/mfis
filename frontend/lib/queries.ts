@@ -13,6 +13,7 @@ export const queryKeys = {
   summary: (id: number) => ["summary", id] as const,
   search: (q: string) => ["admin-search", q] as const,
   sources: ["sources"] as const,
+  layers: ["layers"] as const,
   glossary: ["glossary"] as const,
 };
 
@@ -65,6 +66,10 @@ export function useSelectAdminUnit() {
       setAoi(aoi.id, aoi.bbox);
     },
   });
+}
+
+export function useLayers() {
+  return useQuery({ queryKey: queryKeys.layers, queryFn: ({ signal }) => api.layers(signal) });
 }
 
 export function useSources() {

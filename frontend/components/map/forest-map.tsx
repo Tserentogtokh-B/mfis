@@ -22,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BASEMAPS, INITIAL_VIEW, MARTIN_URL, MONGOLIA_BOUNDS } from "@/lib/config";
 import { AOI_STYLE } from "@/lib/palettes";
-import { useAoi, useErrorMessage, usePilotAoi, useSelectAdminUnit } from "@/lib/queries";
+import { RasterLayers } from "@/components/map/raster-layers";
+import { useAoi, useErrorMessage, useLayers, usePilotAoi, useSelectAdminUnit } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { useAppLocale } from "@/lib/use-app-locale";
 
@@ -54,6 +55,10 @@ export default function ForestMap() {
   const showBoundaries = useDashboard((s) => s.showBoundaries);
   const requestFit = useDashboard((s) => s.requestFit);
   const aoi = useAoi(aoiId);
+  const year = useDashboard((s) => s.year);
+  const activeSlugs = useDashboard((s) => s.activeLayers);
+  const layers = useLayers();
+  const activeLayers = (layers.data ?? []).filter((l) => activeSlugs.includes(l.slug));
   const select = useSelectAdminUnit();
   const errorMessage = useErrorMessage();
 
@@ -228,6 +233,12 @@ export default function ForestMap() {
             }}
           />
         </Source>
+
+        <RasterLayers
+          layers={activeLayers}
+          year={year}
+          beforeId={aoi.data ? "aoi-fill" : undefined}
+        />
 
         {aoi.data && (
           <Source id="aoi" type="geojson" data={aoi.data}>

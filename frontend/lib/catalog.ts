@@ -65,7 +65,7 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   {
     id: "m02",
     layers: [
-      { slug: "loss-year", legend: { kind: "ramp", colormap: COLORMAPS.lossYear }, temporal: false },
+      { slug: "loss-year", legend: { kind: "ramp", colormap: COLORMAPS.lossYear }, temporal: true },
       {
         slug: "burn-severity",
         legend: { kind: "classes", colors: DNBR_SEVERITY.map((c) => c.color) },

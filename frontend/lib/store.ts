@@ -20,6 +20,9 @@ type DashboardState = {
   /** Ask the map to fit a bbox; the nonce makes repeated requests distinct. */
   fit: FitRequest | null;
   showBoundaries: boolean;
+  /** Slugs of raster layers switched on in the layer panel. */
+  activeLayers: string[];
+  toggleLayer: (slug: string) => void;
   setAoi: (id: number, bbox?: [number, number, number, number]) => void;
   setYear: (year: number) => void;
   stepYear: () => void;
@@ -42,6 +45,13 @@ export const useDashboard = create<DashboardState>((set) => ({
   searchOpen: false,
   fit: null,
   showBoundaries: true,
+  activeLayers: [],
+  toggleLayer: (slug) =>
+    set((s) => ({
+      activeLayers: s.activeLayers.includes(slug)
+        ? s.activeLayers.filter((x) => x !== slug)
+        : [...s.activeLayers, slug],
+    })),
   setAoi: (id, bbox) =>
     set((s) => ({
       aoiId: id,

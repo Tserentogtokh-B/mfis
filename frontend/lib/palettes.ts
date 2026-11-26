@@ -110,3 +110,33 @@ export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Interpolate `n` evenly spaced colours along a ramp of #RRGGBB stops. */
+export function sampleRamp(stops: readonly string[], n: number): string[] {
+  const rgb = stops.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  return Array.from({ length: n }, (_, k) => {
+    const t = n === 1 ? 0 : (k / (n - 1)) * (rgb.length - 1);
+    const i = Math.min(Math.floor(t), rgb.length - 2);
+    const f = t - i;
+    const c = rgb[i].map((v, j) => Math.round(v + (rgb[i + 1][j] - v) * f));
+    return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  });
+}
+
+/**
+ * TiTiler discrete colormap ({value: [r, g, b, a]}) for integer classes `min..max`.
+ * Values above `visibleMax` are fully transparent (used to filter loss years by the timeline).
+ */
+export function discreteColormap(
+  colors: readonly string[],
+  min: number,
+  visibleMax: number = Number.POSITIVE_INFINITY,
+): Record<string, [number, number, number, number]> {
+  const out: Record<string, [number, number, number, number]> = {};
+  colors.forEach((hex, i) => {
+    const value = min + i;
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+    out[String(value)] = value <= visibleMax ? [r, g, b, 255] : [0, 0, 0, 0];
+  });
+  return out;
+}

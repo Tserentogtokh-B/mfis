@@ -126,6 +126,33 @@ export const GlossaryTermSchema = z.object({
 });
 export type GlossaryTerm = z.infer<typeof GlossaryTermSchema>;
 
+export const LayerSchema = z.object({
+  id: z.number(),
+  module: ModuleIdSchema,
+  slug: z.string(),
+  title_mn: z.string(),
+  title_en: z.string(),
+  unit: z.string(),
+  year: z.number().nullable(),
+  date_start: z.string().nullable(),
+  date_end: z.string().nullable(),
+  cog_path: z.string(),
+  dataset_version: z.string(),
+  source_attribution: z.string(),
+  license: z.string(),
+  palette: z.string(),
+  legend_json: z
+    .object({
+      type: z.string().optional(),
+      colormap: z.string().optional(),
+      rescale: z.tuple([z.number(), z.number()]).optional(),
+      value_offset: z.number().optional(),
+      temporal: z.string().optional(),
+    })
+    .passthrough(),
+});
+export type MapLayer = z.infer<typeof LayerSchema>;
+
 export const ApiErrorSchema = z.object({
   code: z.string(),
   detail: z.unknown(),
@@ -184,6 +211,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ admin_unit: adminUnitId }),
     }),
+  layers: (signal?: AbortSignal) => request("/layers", z.array(LayerSchema), { signal }),
   sources: (signal?: AbortSignal) =>
     request("/sources", z.object({ sources: z.array(SourceSchema) }), { signal }),
   glossary: (signal?: AbortSignal) =>
