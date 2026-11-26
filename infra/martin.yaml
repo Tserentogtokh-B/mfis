@@ -1,0 +1,46 @@
+# Martin vector-tile server (MVT) — publishes selected PostGIS tables only.
+listen_addresses: "0.0.0.0:3000"
+cache_size_mb: 256
+postgres:
+  connection_string: ${DATABASE_URL}
+  default_srid: 4326
+  auto_publish: false
+  tables:
+    admin_unit:
+      schema: public
+      table: admin_unit
+      srid: 4326
+      geometry_column: geom
+      geometry_type: MULTIPOLYGON
+      id_column: id
+      properties:
+        id: int8
+        code: varchar
+        name_mn: varchar
+        name_en: varchar
+        level: varchar
+    aoi:
+      schema: public
+      table: aoi
+      srid: 4326
+      geometry_column: geom
+      geometry_type: MULTIPOLYGON
+      id_column: id
+      properties:
+        id: int8
+        name_mn: varchar
+        is_pilot: bool
+    fire_event:
+      schema: public
+      table: fire_event
+      srid: 4326
+      geometry_column: geom
+      geometry_type: POINT
+      id_column: id
+      properties:
+        id: int8
+        source: varchar
+        acq_datetime: timestamptz
+        confidence: varchar
+        frp: float8
+        in_forest: bool
