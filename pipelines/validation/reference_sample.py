@@ -14,6 +14,8 @@ Outputs (``data/reference/m01/reference_<year>/``):
   never shown to interpreters);
 * ``interpreter_a.csv`` / ``interpreter_b.csv`` — blind sheets without the map class;
 * ``footprints.geojson`` — 30 m pixel squares for QGIS (no map class);
+* ``footprints.kml`` — the same squares for Google Earth Pro (yellow outlines, named by
+  ``sample_id``; its historical imagery slider shows the 2025 situation);
 * ``design.json`` — weights, sample size, allocation, seed.
 
 Interpretation protocol: ``docs/reference_protocol.md``. Accuracy and area:
@@ -21,16 +23,19 @@ Interpretation protocol: ``docs/reference_protocol.md``. Accuracy and area:
 
 Usage::
 
-    python -m pipelines.validation.reference_sample
+    python -m pipelines.validation.reference_sample          # draw (or redraw) the sample
+    python -m pipelines.validation.reference_sample --kml    # only re-export footprints.kml
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import logging
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 import numpy as np
 import pandas as pd
@@ -195,10 +200,41 @@ def write_blind_sheet(path: Path, key: pd.DataFrame) -> None:
             writer.writerow({"sample_id": rec.sample_id, "lon": rec.lon, "lat": rec.lat})
 
 
+def write_kml(geojson_path: Path, kml_path: Path) -> Path:
+    """Footprints as KML for Google Earth Pro: unfilled yellow squares named by sample id."""
+    fc = json.loads(geojson_path.read_text(encoding="utf-8"))
+    marks = []
+    for feat in fc["features"]:
+        ring = " ".join(f"{lon},{lat},0" for lon, lat in feat["geometry"]["coordinates"][0])
+        name = escape(str(feat["properties"]["sample_id"]))
+        marks.append(
+            f"<Placemark><name>{name}</name><styleUrl>#ref</styleUrl><Polygon><outerBoundaryIs>"
+            f"<LinearRing><coordinates>{ring}</coordinates></LinearRing></outerBoundaryIs>"
+            "</Polygon></Placemark>"
+        )
+    kml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
+        "<name>MFIS m01 reference sample</name>"
+        '<Style id="ref"><LineStyle><color>ff00ffff</color><width>2</width></LineStyle>'
+        "<PolyStyle><fill>0</fill></PolyStyle></Style>" + "".join(marks) + "</Document></kml>\n"
+    )
+    kml_path.write_text(kml, encoding="utf-8")
+    log.info("wrote %s (%d squares)", kml_path, len(marks))
+    return kml_path
+
+
 def main() -> None:
     """CLI entry point."""
+    parser = argparse.ArgumentParser(description="Module 01 reference sample")
+    parser.add_argument("--kml", action="store_true", help="only export footprints.kml")
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    print(json.dumps(build(), indent=2))
+    if not args.kml:
+        print(json.dumps(build(), indent=2))
+    year = int(load_config()["m01_mapping"]["feature_year"])
+    root = reference_dir() / "m01" / f"reference_{year}"
+    write_kml(root / "footprints.geojson", root / "footprints.kml")
 
 
 if __name__ == "__main__":

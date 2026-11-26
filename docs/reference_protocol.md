@@ -13,6 +13,7 @@ Olofsson нар, 2014). Сургалтын шошгоос (мөнгөн шошг
 | --- | --- | --- |
 | `interpreter_a.csv`, `interpreter_b.csv` | Тэмдэглэгч A, B | `sample_id`, `lon`, `lat` + бөглөх баганууд |
 | `footprints.geojson` | Хоёулаа (QGIS) | 30 м пикселийн дөрвөлжин хүрээ |
+| `footprints.kml` | Хоёулаа (Google Earth Pro) | Ижил дөрвөлжин, шар хүрээ, нэр = `sample_id` |
 | `key.csv` | Зөвхөн ML3 | Зургийн анги, 10 км блок — **тэмдэглэгчид харуулахгүй** |
 | `design.json` | ML3 | Давхаргын жин W, түүврийн хэмжээ (томьёо 7.8c), хуваарилалт, seed |
 
@@ -22,7 +23,7 @@ Olofsson нар, 2014). Сургалтын шошгоос (мөнгөн шошг
 
 - **QGIS** + QuickMapServices: Esri World Imagery (өндөр нарийвчлалтай зураг; огноог
   «Identify» эсвэл Esri-ийн «World Imagery Wayback»-аар шалгана).
-- **Google Earth Pro** (desktop, үнэгүй): түүхэн зургийн цуваа, огноо.
+- **Google Earth Pro** (desktop, үнэгүй): `footprints.kml`-ийг File → Open-оор нээж, «Places» жагсаалтаас `sample_id` дээр давхар дарж дөрвөлжин рүү очно; дээд талын цагийн гулсуураар (Historical Imagery) 2025 оны ойролцоох зургийг сонгоно.
 - **MFIS самбар**: 2025 оны 10 м бодит өнгөт Sentinel-2 композит, NDVI-ийн олон жилийн
   цуваа — өндөр нарийвчлалтай зураг хуучин бол 2025 оны байдлыг эндээс шалгана.
 
