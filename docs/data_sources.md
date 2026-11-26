@@ -19,7 +19,7 @@
 | SoilGrids 2.0 | `https://files.isric.org/soilgrids/latest/data/` | 250 м | m05, m06 | CC BY 4.0 | тодруулах |
 | Copernicus DEM GLO-30 (release 2024_1) | `COPERNICUS/DEM/GLO30_2024_1` | 30 м | m01, m02, m03, m04, m05, m06 | Copernicus WorldDEM-30 licence (free; CDSE terms) | ✔ 2026-11-26 |
 | GEDI L2A / L4A / L4B | `LARSE/GEDI/GEDI02_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_B_002` | — | m06 | NASA open data | ✔ 2026-11-26 |
-| OpenStreetMap (Geofabrik Mongolia extract) | `https://download.geofabrik.de/asia/mongolia-latest.osm.pbf` | — | m03, m05, basemap | ODbL 1.0 | тодруулах |
+| OpenStreetMap (Geofabrik Mongolia extract) | `https://download.geofabrik.de/asia/mongolia-261125-free.shp.zip` | — | m03, m05, basemap | ODbL 1.0 | ✔ 2026-11-26 |
 | geoBoundaries Mongolia ADM0-ADM2 (gbOpen) | `https://www.geoboundaries.org/api/current/gbOpen/MNG/{level}/` | — | aoi | ADM0: ODbL 1.0; ADM1: ODbL 1.0; ADM2: CC BY 3.0 IGO | ✔ 2026-11-26 |
 
 ## Заавал харуулах эшлэл (§4.3)
@@ -39,7 +39,7 @@
 
 ## Анхааруулга
 
-- **Sentinel-2 MSI Level-2A (harmonized):** Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit).
+- **Sentinel-2 MSI Level-2A (harmonized):** Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit). In Earth Engine the L2A collection is near-empty over the pilot before 2019 (checked 2026-11-26).
 - **Landsat 5/7/8/9 Collection 2 Level-2:** Harmonize sensors (OLI vs TM/ETM+) before trend analysis.
 - **Hansen Global Forest Change v1.13 (2000-2025):** Stand-replacement loss only. HTTP tiles verified reachable 2026-11-26.
 - **ESA WorldCover 10 m (2020 v100, 2021 v200):** Overall accuracy ~77%; labels must be cleaned before training.

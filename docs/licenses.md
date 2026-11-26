@@ -46,6 +46,11 @@ GPL үйлчилгээг (PostGIS) зөвхөн тусдаа сервис бай
 | pandas | 3.1.1 | BSD-3-Clause |
 | rasterio | 1.5.2 | BSD-3-Clause |
 | requests | 2.34.2 | Apache-2.0 |
+| scikit-learn | 1.9.1 | BSD-3-Clause |
+| xgboost | 3.4.1 | Apache-2.0 |
+| shap | 0.54.1 | MIT |
+| scipy | 1.18.1 | BSD-3-Clause |
+| joblib | 1.6.0 | BSD-3-Clause |
 
 ## Frontend
 
