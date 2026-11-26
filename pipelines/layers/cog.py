@@ -77,6 +77,7 @@ def clip_reproject(
     nodata: int,
     outside_value: int,
     buffer_deg: float = 0.01,
+    dst_grid: tuple[Affine, int, int] | None = None,
 ) -> tuple[np.ndarray, Affine]:
     """Mosaic EPSG:4326 tiles over the AOI, reproject (nearest) and mask outside the AOI.
 
@@ -88,6 +89,8 @@ def clip_reproject(
         nodata: Nodata value of the output.
         outside_value: Value written outside the AOI (usually ``nodata``).
         buffer_deg: Read margin around the AOI bounds.
+        dst_grid: Optional ``(transform, width, height)`` of a shared AOI grid
+            (``pipelines.gee.download.grid_for``) so every layer is pixel-aligned.
 
     Returns:
         (array, transform) in ``dst_crs``.
@@ -104,9 +107,12 @@ def clip_reproject(
             r.close()
     src = src_arr[0]
     height, width = src.shape
-    dst_transform, dst_w, dst_h = calculate_default_transform(
-        src_crs, dst_crs, width, height, *bounds, resolution=resolution_m
-    )
+    if dst_grid is not None:
+        dst_transform, dst_w, dst_h = dst_grid
+    else:
+        dst_transform, dst_w, dst_h = calculate_default_transform(
+            src_crs, dst_crs, width, height, *bounds, resolution=resolution_m
+        )
     dst = np.full((dst_h, dst_w), nodata, dtype=dtype)
     reproject(
         src,

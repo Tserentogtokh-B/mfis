@@ -15,7 +15,8 @@ datasets:
     license: Copernicus Sentinel data terms (free, full and open)
     attribution: "Contains modified Copernicus Sentinel data [{year}]."
     notes: Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit).
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   cloud_score_plus:
     title: Cloud Score+ for Sentinel-2 (harmonized)
@@ -25,7 +26,8 @@ datasets:
     modules: [m01, m02, m04, m05]
     license: CC BY 4.0
     attribution: "Cloud Score+ (Pasquarella et al., 2023), Google."
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   sentinel1_grd:
     title: Sentinel-1 SAR GRD
@@ -35,7 +37,8 @@ datasets:
     modules: [m02, m03]
     license: Copernicus Sentinel data terms
     attribution: "Contains modified Copernicus Sentinel data [{year}]."
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   landsat_c2_l2:
     title: Landsat 5/7/8/9 Collection 2 Level-2
@@ -51,7 +54,8 @@ datasets:
     license: Public domain (USGS)
     attribution: "Landsat imagery courtesy of the U.S. Geological Survey."
     notes: Harmonize sensors (OLI vs TM/ETM+) before trend analysis.
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   hansen_gfc:
     title: Hansen Global Forest Change v1.13 (2000-2025)
@@ -64,7 +68,8 @@ datasets:
     license: CC BY 4.0
     attribution: "Hansen et al. (2013) Science 342: 850-853; UMD/Google/USGS/NASA."
     notes: Stand-replacement loss only. HTTP tiles verified reachable 2026-11-26.
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   wri_gdm_drivers:
     title: Drivers of forest loss (WRI/GDM v1.3)
@@ -73,7 +78,8 @@ datasets:
     resolution_m: 1000
     modules: [m02]
     license: CC BY 4.0
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   esa_worldcover:
     title: ESA WorldCover 10 m (2020 v100, 2021 v200)
@@ -84,7 +90,8 @@ datasets:
     license: CC BY 4.0
     attribution: "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2020/2021) processed by ESA WorldCover consortium."
     notes: Overall accuracy ~77%; labels must be cleaned before training.
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   dynamic_world:
     title: Dynamic World V1
@@ -94,7 +101,8 @@ datasets:
     modules: [m01]
     license: CC BY 4.0
     optional: true
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   firms_viirs:
     title: NASA FIRMS active fire (VIIRS 375 m)
@@ -118,7 +126,8 @@ datasets:
     modules: [m03]
     license: NASA open data
     notes: Terra/Aqua end 2026-2027 -> historical labels only.
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   era5_land:
     title: ERA5-Land reanalysis
@@ -130,7 +139,8 @@ datasets:
     license: Copernicus C3S licence
     attribution: "ERA5-Land: Copernicus Climate Change Service (C3S)."
     notes: FWI uses local noon (UTC+8 -> 04:00 UTC; western aimags UTC+7).
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   soilgrids:
     title: SoilGrids 2.0
@@ -150,8 +160,11 @@ datasets:
     modules: [m01, m02, m03, m04, m05, m06]
     license: Copernicus DEM licence
     attribution: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
-    notes: DSM (surface model), not bare-earth.
-    verified: false
+    notes: >-
+      DSM (surface model), not bare-earth. Earth Engine marks COPERNICUS/DEM/GLO30 as deprecated
+      (2026-11-26) and superseded by COPERNICUS/DEM/GLO30_2024_1 (same bands) — switch pending.
+    verified: true
+    verified_on: "2026-11-26"
 
   gedi:
     title: GEDI L2A / L4A / L4B
@@ -160,7 +173,8 @@ datasets:
     modules: [m06]
     license: NASA open data
     notes: Coverage only up to 51.6 N.
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   osm:
     title: OpenStreetMap (Geofabrik Mongolia extract)

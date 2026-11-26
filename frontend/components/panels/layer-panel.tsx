@@ -104,6 +104,27 @@ export function LayerPanelContent() {
             aria-label={t("layers.boundaries")}
           />
         </label>
+        {available.get("hillshade") && (
+          <div className="flex flex-col">
+            <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
+              <span
+                aria-hidden
+                className="h-2.5 w-12 rounded-[3px] bg-gradient-to-r from-zinc-700 via-zinc-300 to-zinc-500 ring-1 ring-black/10 dark:ring-white/15"
+              />
+              <span className="flex-1">{t("layers.hillshade")}</span>
+              <Switch
+                checked={active.includes("hillshade")}
+                onCheckedChange={() => toggleLayer("hillshade")}
+                aria-label={t("layers.hillshade")}
+              />
+            </label>
+            {active.includes("hillshade") && (
+              <p className="text-muted-foreground mx-1 mb-1 text-[11px] leading-snug">
+                © {available.get("hillshade")?.source_attribution}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => {

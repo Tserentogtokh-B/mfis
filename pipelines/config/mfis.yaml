@@ -29,6 +29,13 @@ preprocess:                     # §7.1
     autumn: ["09-01", "10-10"]
   years: [2017, 2025]
 
+terrain:                        # §7.1 relief from Copernicus DEM GLO-30 (a DSM)
+  scale_m: 30
+  dem_band: DEM
+  hillshade_azimuth_deg: 315    # cartographic convention (light from the north-west)
+  hillshade_elevation_deg: 45
+  # TPI radius and solar-radiation index: тодруулах (decided with module 01 features, phase 2)
+
 m02_change:                     # §7.3
   landtrendr:
     maxSegments: 6

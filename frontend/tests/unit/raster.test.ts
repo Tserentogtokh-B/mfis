@@ -59,4 +59,11 @@ describe("tileUrl", () => {
     expect(u.searchParams.get("colormap_name")).toBe("viridis");
     expect(u.searchParams.get("rescale")).toBe("0,300.5");
   });
+
+  it("renders greyscale layers (hillshade) without any colormap", () => {
+    const hillshade: MapLayer = { ...lossYear, slug: "hillshade", palette: "none", legend_json: {} };
+    const u = new URL(tileUrl(hillshade, 2025).replace("{z}/{x}/{y}", "0/0/0"));
+    expect(u.searchParams.has("colormap")).toBe(false);
+    expect(u.searchParams.has("colormap_name")).toBe(false);
+  });
 });

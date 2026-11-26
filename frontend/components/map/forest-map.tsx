@@ -35,6 +35,13 @@ const isAimag: ExpressionSpecification = ["==", ["get", "level"], "aimag"];
 
 type Hover = { id: number; name: string; x: number; y: number } | null;
 
+/** Context rasters drawn under basemap labels and under data layers. */
+const BASE_LAYER_SLUGS = new Set(["hillshade"]);
+
+function firstSymbolLayer(map: maplibregl.Map): string | undefined {
+  return map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
+}
+
 // Serve MapLibre's worker from public/ (see scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.href).href);
 
@@ -59,6 +66,16 @@ export default function ForestMap() {
   const activeSlugs = useDashboard((s) => s.activeLayers);
   const layers = useLayers();
   const activeLayers = (layers.data ?? []).filter((l) => activeSlugs.includes(l.slug));
+  const baseLayers = activeLayers.filter((l) => BASE_LAYER_SLUGS.has(l.slug));
+  const dataLayers = activeLayers.filter((l) => !BASE_LAYER_SLUGS.has(l.slug));
+  const [labelLayerId, setLabelLayerId] = useState<string | undefined>(undefined);
+  const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
+  const anchorBelowLabels =
+    labelLayerId && mapInstance?.getLayer(labelLayerId) ? labelLayerId : SUM_FILL;
+  const firstDataId = dataLayers.length > 0 ? `raster-${dataLayers[0].slug}` : undefined;
+  // Only anchor to layers that already exist (data rasters appear once their bounds load).
+  const anchorBelowData =
+    firstDataId && mapInstance?.getLayer(firstDataId) ? firstDataId : anchorBelowLabels;
   const select = useSelectAdminUnit();
   const errorMessage = useErrorMessage();
 
@@ -170,6 +187,9 @@ export default function ForestMap() {
             .getContainer()
             .querySelector(".maplibregl-ctrl-attrib")
             ?.classList.remove("maplibregl-compact-show");
+          setMapInstance(e.target);
+          setLabelLayerId(firstSymbolLayer(e.target));
+          e.target.on("style.load", () => setLabelLayerId(firstSymbolLayer(e.target)));
           setLoaded(true);
         }}
         onError={(e) => {
@@ -234,11 +254,17 @@ export default function ForestMap() {
           />
         </Source>
 
-        <RasterLayers
-          layers={activeLayers}
-          year={year}
-          beforeId={aoi.data ? "aoi-fill" : undefined}
-        />
+        {loaded && (
+          <>
+            <RasterLayers
+              layers={baseLayers}
+              year={year}
+              opacity={dark ? 0.5 : 0.4}
+              beforeId={anchorBelowData}
+            />
+            <RasterLayers layers={dataLayers} year={year} beforeId={SUM_FILL} />
+          </>
+        )}
 
         {aoi.data && (
           <Source id="aoi" type="geojson" data={aoi.data}>

@@ -19,6 +19,7 @@ from shapely.geometry import shape
 from shapely.ops import unary_union
 
 from pipelines.common.config import aoi_dir, load_config, load_datasets
+from pipelines.common.grid import grid_for
 from pipelines.ingest.hansen import fetch_tiles
 from pipelines.layers.cog import (
     LayerRecord,
@@ -43,8 +44,15 @@ def build_loss_year() -> LayerRecord:
     fc = json.loads((aoi_dir() / "pilot.geojson").read_text(encoding="utf-8"))
     aoi = unary_union([shape(f["geometry"]) for f in fc["features"]])
     tiles = fetch_tiles("lossyear", aoi.bounds)
+    grid = grid_for(aoi, crs, RESOLUTION_M)  # shared AOI grid (aligned with DEM features)
     array, transform = clip_reproject(
-        tiles, aoi, crs, RESOLUTION_M, nodata=LOSS_NODATA, outside_value=LOSS_NODATA
+        tiles,
+        aoi,
+        crs,
+        RESOLUTION_M,
+        nodata=LOSS_NODATA,
+        outside_value=LOSS_NODATA,
+        dst_grid=(grid.transform, grid.width, grid.height),
     )
     rel = f"m02/hansen_lossyear_{version}.tif"
     dest = write_cog(

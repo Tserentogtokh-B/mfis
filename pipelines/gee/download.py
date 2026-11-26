@@ -1,0 +1,107 @@
+"""Tiled, cached downloads of Earth Engine images onto a fixed UTM grid (CLAUDE.md §3, §11).
+
+``ee.data.computePixels`` returns at most ~48 MB per request, so the AOI grid is split into
+chunks. Every chunk is cached on disk under a key derived from the serialized image and the
+chunk window, so reruns never recompute (quota rule §11, rule 13.7) and give identical bytes.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import ee
+import numpy as np
+
+from pipelines.common.config import reference_dir
+from pipelines.common.grid import Grid, chunk_windows
+
+log = logging.getLogger(__name__)
+
+DEFAULT_CHUNK_PX = 1024
+MAX_RETRIES = 5
+
+
+def _request(
+    image: ee.Image, grid: Grid, window: tuple[int, int, int, int], bands: list[str]
+) -> np.ndarray:
+    r, c, h, w = window
+    x0, y0 = grid.transform @ (c, r)
+    body = {
+        "expression": image,
+        "fileFormat": "NUMPY_NDARRAY",
+        "bandIds": bands,
+        "grid": {
+            "dimensions": {"width": w, "height": h},
+            "affineTransform": {
+                "scaleX": grid.scale,
+                "shearX": 0,
+                "translateX": x0,
+                "shearY": 0,
+                "scaleY": -grid.scale,
+                "translateY": y0,
+            },
+            "crsCode": grid.crs,
+        },
+    }
+    for attempt in range(MAX_RETRIES):
+        try:
+            structured = ee.data.computePixels(body)
+            return np.stack([structured[b] for b in bands])
+        except ee.EEException as exc:
+            if attempt == MAX_RETRIES - 1:
+                raise
+            wait = 2.0 ** (attempt + 1)
+            log.warning("computePixels failed (%s); retry in %.0fs", str(exc)[:80], wait)
+            time.sleep(wait)
+    msg = "unreachable"
+    raise RuntimeError(msg)
+
+
+def cache_key(image: ee.Image, grid: Grid, bands: list[str]) -> str:
+    """Stable key for an image request on a grid."""
+    payload = "|".join([image.serialize(), grid.crs, repr(tuple(grid.transform)[:6]), *bands])
+    return hashlib.sha256(payload.encode()).hexdigest()[:20]
+
+
+def download(
+    image: ee.Image,
+    grid: Grid,
+    bands: list[str],
+    *,
+    dtype: str,
+    nodata: float,
+    chunk_px: int = DEFAULT_CHUNK_PX,
+    workers: int = 4,
+    cache_root: Path | None = None,
+) -> np.ndarray:
+    """Download ``bands`` of ``image`` on ``grid`` as ``(bands, height, width)``.
+
+    Masked pixels become ``nodata``. Chunks are cached as ``.npy`` files.
+    """
+    image = image.select(bands).unmask(nodata, sameFootprint=False).toFloat()
+    key = cache_key(image, grid, bands)
+    cache = (cache_root or reference_dir() / "gee_cache") / key
+    cache.mkdir(parents=True, exist_ok=True)
+    out = np.full((len(bands), grid.height, grid.width), nodata, dtype=dtype)
+    windows = list(chunk_windows(grid, chunk_px))
+
+    def fetch(window: tuple[int, int, int, int]) -> tuple[tuple[int, int, int, int], np.ndarray]:
+        path = cache / f"{window[0]}_{window[1]}.npy"
+        if path.exists():
+            return window, np.load(path)
+        arr = _request(image, grid, window, bands)
+        tmp = path.with_suffix(".tmp.npy")
+        np.save(tmp, arr)
+        tmp.replace(path)
+        return window, arr
+
+    cached = sum((cache / f"{w[0]}_{w[1]}.npy").exists() for w in windows)
+    log.info("GEE download %s: %d chunks (%d cached)", key, len(windows), cached)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for (r, c, h, w), arr in pool.map(fetch, windows):
+            out[:, r : r + h, c : c + w] = arr.astype(dtype)
+    return out

@@ -30,6 +30,17 @@ Deflate COG, 512 блок, nearest overview (2–16). Дахин ажиллуу�
 Самбарт оны гулсуураар `утга ≤ он − 2000` нөхцөлөөр шүүнэ (TiTiler дискрет colormap). Пиксел тоолсон
 талбайг тайлагнахгүй (§7.8).
 
+## 0c. Рельеф (1-р үе, 1b)
+
+**(0.5)** Copernicus DEM GLO-30-ийн tile-уудыг mosaic хийж, AOI-ийн нэгдсэн тор
+(`pipelines/common/grid.py::grid_for`, EPSG:32649, 30 м, 300 м хүрээ) руу **bilinear** аргаар
+хөрвүүлнэ. `ee.Terrain`: налуу (°), хараас → sin/cos, hillshade (азимут 315°, өндөр 45°;
+`mfis.yaml: terrain`). Feature stack: `data/features/terrain_glo30.tif`
+(`elevation_m, slope_deg, aspect_sin, aspect_cos`). GLO-30 бол гадаргуун загвар (DSM) — мод,
+барилгын өндрийг агуулна. Татахдаа `ee.data.computePixels`-ээр 1024 px хэсэгчлэн, хэсэг бүрийг
+кэшлэнэ (§11); дахин ажиллуулахад тооцоо хийгдэхгүй, sha256 ижил. TPI, нарны тусгалын индексийн
+параметр — тодруулах (2-р үе).
+
 ## 1. Суурь боловсруулалт (§7.1)
 
 - Cloud Score+ `cs ≥ 0.6`; цасыг SCL ангиар хасна.

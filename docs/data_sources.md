@@ -5,20 +5,20 @@
 
 | Өгөгдөл | Хандах зам | Нарийвчлал | Модуль | Лиценз | Шалгасан |
 | --- | --- | --- | --- | --- | --- |
-| Sentinel-2 MSI Level-2A (harmonized) | `COPERNICUS/S2_SR_HARMONIZED` | 10 м | m01, m02, m04, m05 | Copernicus Sentinel data terms (free, full and open) | тодруулах |
-| Cloud Score+ for Sentinel-2 (harmonized) | `GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED` | 10 м | m01, m02, m04, m05 | CC BY 4.0 | тодруулах |
-| Sentinel-1 SAR GRD | `COPERNICUS/S1_GRD` | 10 м | m02, m03 | Copernicus Sentinel data terms | тодруулах |
-| Landsat 5/7/8/9 Collection 2 Level-2 | `LANDSAT/LT05/C02/T1_L2`<br>`LANDSAT/LE07/C02/T1_L2`<br>`LANDSAT/LC08/C02/T1_L2`<br>`LANDSAT/LC09/C02/T1_L2` | 30 м | m02 | Public domain (USGS) | тодруулах |
-| Hansen Global Forest Change v1.13 (2000-2025) | `UMD/hansen/global_forest_change_2025_v1_13` | 30 м | m02 | CC BY 4.0 | тодруулах |
-| Drivers of forest loss (WRI/GDM v1.3) | `projects/landandcarbon/assets/wri_gdm_drivers_forest_loss_1km/v1_3_2001_2025` | 1000 м | m02 | CC BY 4.0 | тодруулах |
-| ESA WorldCover 10 m (2020 v100, 2021 v200) | `ESA/WorldCover/v100`<br>`ESA/WorldCover/v200` | 10 м | m01 | CC BY 4.0 | тодруулах |
-| Dynamic World V1 | `GOOGLE/DYNAMICWORLD/V1` | 10 м | m01 | CC BY 4.0 | тодруулах |
+| Sentinel-2 MSI Level-2A (harmonized) | `COPERNICUS/S2_SR_HARMONIZED` | 10 м | m01, m02, m04, m05 | Copernicus Sentinel data terms (free, full and open) | ✔ 2026-11-26 |
+| Cloud Score+ for Sentinel-2 (harmonized) | `GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED` | 10 м | m01, m02, m04, m05 | CC BY 4.0 | ✔ 2026-11-26 |
+| Sentinel-1 SAR GRD | `COPERNICUS/S1_GRD` | 10 м | m02, m03 | Copernicus Sentinel data terms | ✔ 2026-11-26 |
+| Landsat 5/7/8/9 Collection 2 Level-2 | `LANDSAT/LT05/C02/T1_L2`<br>`LANDSAT/LE07/C02/T1_L2`<br>`LANDSAT/LC08/C02/T1_L2`<br>`LANDSAT/LC09/C02/T1_L2` | 30 м | m02 | Public domain (USGS) | ✔ 2026-11-26 |
+| Hansen Global Forest Change v1.13 (2000-2025) | `UMD/hansen/global_forest_change_2025_v1_13` | 30 м | m02 | CC BY 4.0 | ✔ 2026-11-26 |
+| Drivers of forest loss (WRI/GDM v1.3) | `projects/landandcarbon/assets/wri_gdm_drivers_forest_loss_1km/v1_3_2001_2025` | 1000 м | m02 | CC BY 4.0 | ✔ 2026-11-26 |
+| ESA WorldCover 10 m (2020 v100, 2021 v200) | `ESA/WorldCover/v100`<br>`ESA/WorldCover/v200` | 10 м | m01 | CC BY 4.0 | ✔ 2026-11-26 |
+| Dynamic World V1 | `GOOGLE/DYNAMICWORLD/V1` | 10 м | m01 | CC BY 4.0 | ✔ 2026-11-26 |
 | NASA FIRMS active fire (VIIRS 375 m) | `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{SOURCE}/{AREA}/{DAYS}/{DATE}` | 375 м | m03 | NASA open data | тодруулах |
-| MODIS Burned Area MCD64A1 v6.1 | `MODIS/061/MCD64A1` | 500 м | m03 | NASA open data | тодруулах |
-| ERA5-Land reanalysis | `ECMWF/ERA5_LAND/HOURLY`<br>`ECMWF/ERA5_LAND/DAILY_AGGR` | 0.1° | m03, m04, m05, m06 | Copernicus C3S licence | тодруулах |
+| MODIS Burned Area MCD64A1 v6.1 | `MODIS/061/MCD64A1` | 500 м | m03 | NASA open data | ✔ 2026-11-26 |
+| ERA5-Land reanalysis | `ECMWF/ERA5_LAND/HOURLY`<br>`ECMWF/ERA5_LAND/DAILY_AGGR` | 0.1° | m03, m04, m05, m06 | Copernicus C3S licence | ✔ 2026-11-26 |
 | SoilGrids 2.0 | `https://files.isric.org/soilgrids/latest/data/` | 250 м | m05, m06 | CC BY 4.0 | тодруулах |
-| Copernicus DEM GLO-30 | `COPERNICUS/DEM/GLO30` | 30 м | m01, m02, m03, m04, m05, m06 | Copernicus DEM licence | тодруулах |
-| GEDI L2A / L4A / L4B | `LARSE/GEDI/GEDI02_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_B_002` | — | m06 | NASA open data | тодруулах |
+| Copernicus DEM GLO-30 | `COPERNICUS/DEM/GLO30` | 30 м | m01, m02, m03, m04, m05, m06 | Copernicus DEM licence | ✔ 2026-11-26 |
+| GEDI L2A / L4A / L4B | `LARSE/GEDI/GEDI02_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_B_002` | — | m06 | NASA open data | ✔ 2026-11-26 |
 | OpenStreetMap (Geofabrik Mongolia extract) | `https://download.geofabrik.de/asia/mongolia-latest.osm.pbf` | — | m03, m05, basemap | ODbL 1.0 | тодруулах |
 | geoBoundaries Mongolia ADM0-ADM2 (gbOpen) | `https://www.geoboundaries.org/api/current/gbOpen/MNG/{level}/` | — | aoi | ADM0: ODbL 1.0; ADM1: ODbL 1.0; ADM2: CC BY 3.0 IGO | ✔ 2026-11-26 |
 
@@ -46,6 +46,6 @@
 - **NASA FIRMS active fire (VIIRS 375 m):** 5,000 transactions per 10 min. Suomi NPP NRT stopped 2026-11-02 (archive only).
 - **MODIS Burned Area MCD64A1 v6.1:** Terra/Aqua end 2026-2027 -> historical labels only.
 - **ERA5-Land reanalysis:** FWI uses local noon (UTC+8 -> 04:00 UTC; western aimags UTC+7).
-- **Copernicus DEM GLO-30:** DSM (surface model), not bare-earth.
+- **Copernicus DEM GLO-30:** DSM (surface model), not bare-earth. Earth Engine marks COPERNICUS/DEM/GLO30 as deprecated (2026-11-26) and superseded by COPERNICUS/DEM/GLO30_2024_1 (same bands) — switch pending.
 - **GEDI L2A / L4A / L4B:** Coverage only up to 51.6 N.
 - **geoBoundaries Mongolia ADM0-ADM2 (gbOpen):** Licenses read from the geoBoundaries API on 2026-11-26.

@@ -64,7 +64,8 @@
       "biomass": "Above-ground biomass"
     },
     "on": "Show",
-    "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting."
+    "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
+    "hillshade": "Hillshade (DEM)"
   },
   "legend": {
     "dnbr": {
