@@ -1,0 +1,75 @@
+# Сан, үйлчилгээний лиценз (CLAUDE.md §11)
+
+Шинэ сан нэмэх бүрт энд бүртгэнэ. Хувилбарыг lock файлаар тогтооно (`uv.lock`, `frontend/package-lock.json`).
+GPL үйлчилгээг (PostGIS) зөвхөн тусдаа сервис байдлаар ашиглана; кодтой холихгүй.
+
+## Үйлчилгээ (Docker)
+
+| Үйлчилгээ | Image | Лиценз |
+| --- | --- | --- |
+| PostgreSQL + PostGIS | `postgis/postgis:17-3.6` | PostgreSQL License + GPL-2.0 (PostGIS, сервис байдлаар) |
+| Valkey | `valkey/valkey:8.1-alpine` | BSD-3-Clause |
+| TiTiler | `ghcr.io/developmentseed/titiler:2.4.1` | MIT |
+| Martin | `ghcr.io/maplibre/martin:1.16.1` | MIT OR Apache-2.0 |
+| Python base | `python:3.13.15-slim-trixie` | PSF-2.0; GDAL (MIT), GEOS (LGPL-2.1), PROJ (MIT), Pango (LGPL) системийн сан |
+| Node base | `node:24.21-alpine` | MIT |
+| Суурь зураг | OpenFreeMap (tiles.openfreemap.org) | Өгөгдөл © OpenStreetMap (ODbL), OpenMapTiles схем |
+| Фонт | Noto Sans (Google Fonts) | SIL OFL 1.1 |
+
+## Python (backend)
+
+| Сан | Хувилбар | Лиценз |
+| --- | --- | --- |
+| django | 5.2.19 | BSD-3-Clause |
+| djangorestframework | 3.18.3 | BSD-3-Clause |
+| djangorestframework-gis | 1.3.0 | MIT |
+| django-filter | 26.2 | BSD-3-Clause |
+| django-cors-headers | 4.9.0 | MIT |
+| drf-spectacular | 0.30.0 | BSD-3-Clause |
+| celery (+ redis) | 5.7.0 (8.2.0) | BSD-3-Clause (MIT) |
+| psycopg[binary] | 3.3.9 | LGPL-3.0-only (динамик import; өөрчлөхгүй) |
+| gunicorn | 27.0.1 | MIT |
+| weasyprint | 70.0 | BSD-3-Clause |
+| PyYAML | 6.0.4 | MIT |
+| pytest, pytest-django | 9.2.0, 4.14.0 | MIT, BSD-3-Clause |
+| mypy, django-stubs, djangorestframework-stubs | 1.19.1, 5.2.9, 3.16.x | MIT |
+
+## Python (pipelines)
+
+| Сан | Хувилбар | Лиценз |
+| --- | --- | --- |
+| geopandas | 1.2.0 | BSD-3-Clause |
+| pyogrio | 0.13.0 | MIT |
+| shapely | 2.2.0 | BSD-3-Clause |
+| pyproj | 3.8.0 | MIT |
+| numpy | 2.5.5 | BSD-3-Clause (+ 0BSD, MIT, Zlib, CC0) |
+| pandas | 3.1.1 | BSD-3-Clause |
+| rasterio | 1.5.2 | BSD-3-Clause |
+| requests | 2.34.2 | Apache-2.0 |
+
+## Frontend
+
+| Сан | Хувилбар | Лиценз |
+| --- | --- | --- |
+| next | 16.4.6 | MIT |
+| react, react-dom | 19.3.0 | MIT |
+| maplibre-gl | 6.19.0 | BSD-3-Clause |
+| react-map-gl | 8.1.3 | MIT |
+| @tanstack/react-query | 5.108.4 | MIT |
+| zustand | 5.1.0 | MIT |
+| zod | 4.6.7 | MIT |
+| next-intl | 4.16.2 | MIT |
+| radix-ui (shadcn/ui) | 1.8.1 | MIT |
+| cmdk | 1.1.1 | MIT |
+| sonner | 2.0.8 | MIT |
+| next-themes ¹ | 0.4.6 | MIT |
+| lucide-react | 1.81.0 | ISC |
+| class-variance-authority | 0.7.1 | Apache-2.0 |
+| clsx, tailwind-merge | 2.1.1, 3.7.1 | MIT |
+| tailwindcss, tw-animate-css | 4.3.3, 1.4.0 | MIT |
+| shadcn (CLI, dev) | 4.23.1 | MIT |
+| vitest, @testing-library/*, jsdom (dev) | 5.1.2, …, 31.0.1 | MIT |
+| @playwright/test (dev) | 1.65.1 | Apache-2.0 |
+| eslint, typescript (dev) | 9.39.5, 5.9.3 | MIT, Apache-2.0 |
+
+¹ shadcn/ui-ийн `Sonner` бүрэлдэхүүн өнгөний горимд хэрэглэдэг; §5.1-ийн жагсаалтад шууд байгаагүй.

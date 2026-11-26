@@ -1,0 +1,97 @@
+# MFIS CI (CLAUDE.md §12 phase 0): ruff, mypy, pytest, eslint, tsc, vitest, build, e2e.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.13.10"
+      - name: Ruff lint
+        run: uvx ruff@0.17.6 check backend pipelines
+      - name: Ruff format
+        run: uvx ruff@0.17.6 format --check backend pipelines
+      - name: Build images
+        run: docker compose build backend pipelines
+      - name: Start PostGIS and Valkey
+        run: docker compose up -d --wait postgis valkey
+      - name: Backend mypy + pytest
+        run: >
+          docker compose run --rm --no-deps -e MFIS_RUN_MIGRATIONS=0 backend
+          sh -c "python manage.py makemigrations --check --dry-run && mypy . && pytest -q"
+      - name: Pipelines pytest + mypy
+        run: >
+          docker compose run --rm pipelines
+          sh -c "cd /app && pytest -q pipelines && mypy pipelines --config-file pipelines/pyproject.toml"
+
+  frontend:
+    name: Frontend (eslint, tsc, vitest, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  e2e:
+    name: End-to-end (docker compose + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the full stack (one command)
+        run: docker compose up -d --build --wait
+      - name: Stack status
+        run: docker compose ps
+      - name: Install Playwright
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

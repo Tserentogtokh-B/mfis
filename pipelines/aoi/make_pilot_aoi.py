@@ -243,7 +243,9 @@ def write_admin_units(
     attribution = load_datasets()["geoboundaries_mng"]["attribution"]
     fc = {"type": "FeatureCollection", "attribution": attribution, "features": features}
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(fc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dest.write_text(
+        json.dumps(fc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
     log.info("wrote %s (%d units)", dest, len(features))
 
 
@@ -323,7 +325,7 @@ def build(
         ],
     }
     pilot_path = out_dir / "pilot.geojson"
-    pilot_path.write_text(json.dumps(fc, ensure_ascii=False, indent=1), encoding="utf-8")
+    pilot_path.write_text(json.dumps(fc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     log.info(
         "wrote %s: %.0f km², forest %.1f %%", pilot_path, total_km2, 100 * forest_km2 / total_km2
     )
