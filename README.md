@@ -108,8 +108,12 @@ docker compose run --rm pipelines python -m pipelines.models.registry
 # 02 өөрчлөлт: dNBR хүнд байдал, LandTrendr эвдрэлийн он
 docker compose run --rm pipelines python -m pipelines.layers.m02_layers severity
 docker compose run --rm pipelines python -m pipelines.layers.m02_layers disturbance
-# 03 эрсдэл: OSM зай, түүвэр, XGBoost (газрын зургийг зөвхөн шалгалт давбал нийтэлнэ)
+# 03 эрсдэл: сургалтын бүс (Хэнтий, Сэлэнгэ, Төв) — FIRMS, OSM зай, GEE түүвэр, XGBoost
+# (газрын зургийг зөвхөн шалгалт санамсаргүйгээс илүү гарвал нийтэлнэ)
+docker compose run --rm pipelines python -m pipelines.ingest.firms --region m03
 docker compose run --rm pipelines python -m pipelines.ingest.osm
+docker compose run --rm pipelines python -m pipelines.ingest.osm --region m03
+docker compose run --rm pipelines python -m pipelines.models.m03_region
 docker compose run --rm pipelines python -m pipelines.models.m03_train
 docker compose run --rm pipelines python -m pipelines.models.m03_predict
 # API-д бүртгэх
@@ -142,7 +146,7 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | --- | --- |
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
 | 1. Өгөгдлийн урсгал | ✔ Hansen, GLO-30, S2 NDVI 2017–2025 (2017–2018 Landsat-аар нөхсөн), 10 м бодит өнгө, FIRMS, ERA5-Land FWI — [төлөвлөгөө](docs/plans/phase1.md) |
-| 2. Модуль 01–03 | 01 ✔ (лавлах түүвэр тэмдэглэгдэхийг хүлээж байна), 02 ✔, 03 ✘ шалгуур хангаагүй — [төлөв](docs/plans/phase2.md) |
+| 2. Модуль 01–03 | 01 ✔ (лавлах түүвэр тэмдэглэгдэхийг хүлээж байна), 02 ✔, 03 ◐ AUC 0.68 < 0.80, «Бага» итгэлтэй — [төлөв](docs/plans/phase2.md) |
 | 3. Нэгтгэл | — |
 | 4. Баталгаажуулалт | — |
 
