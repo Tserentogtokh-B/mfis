@@ -126,6 +126,13 @@ m03_risk:                       # §7.4
   # AUC ~0.57, holdout 0.34 -> docs/methods.md 3.1). Test: VIIRS detections 2024-2026 (§8).
   train_years: [2001, 2023]
   test_years: [2024, 2026]
+  # v3: train on the forests of the surrounding aimags (user decision 2026-11-27); the pilot
+  # alone has too few independent fire events. Khentii, Selenge, Töv + enclaves UB, Darkhan-Uul.
+  training_region:
+    iso: [MN-039, MN-049, MN-047, MN-1, MN-037]
+    simplify_deg: 0.01
+    sample_scale_m: 120         # label sampling grid; features are read at 30 m at the points
+    distance_scale_m: 90        # OSM distance raster over the region (EPSG:32649)
   modis_cell_px: 15             # one positive per ~450 m cell (MCD64A1 pixel 463 m) per year
   max_positives_per_year: 1500  # cap so 2007-2008 do not dominate
   min_positives_eval_year: 100  # fire years used as leave-one-year-out folds

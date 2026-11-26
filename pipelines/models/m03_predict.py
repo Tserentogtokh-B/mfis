@@ -1,8 +1,9 @@
 """Module 03 fire-susceptibility map for ``m03_risk.map_year`` on the 30 m AOI grid (§7.4).
 
-Features: the static stack (``m03_features.load_static_stack``) plus the year-varying bands
-for ``map_year`` from Earth Engine (cached chunks). Only forest pixels in ``map_year``
-(``forest_frame``) inside the AOI are scored with the trained XGBoost model.
+Features: the same Earth Engine feature image as the training samples
+(``m03_region.feature_image`` for ``map_year``, cached 30 m chunks) plus the pilot OSM
+distances (``data/features/access_osm.tif``). Only forest pixels in ``map_year``
+(``forest_frame``) inside the pilot AOI are scored with the trained XGBoost model.
 
 Classes: ``risk_classes`` quantiles of the model score over those forest pixels (1 = "Маш
 бага" ... 5 = "Маш өндөр"; isotonic calibration is monotone, so the ranking is the same).
@@ -26,6 +27,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import rasterio
 from xgboost import DMatrix
 
 from pipelines.common.config import data_dir, load_config, load_datasets, reference_dir
@@ -34,16 +36,9 @@ from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
 from pipelines.layers.s2_layers import aoi_mask
-from pipelines.models.m03_features import (
-    FEATURES,
-    LABELS_MN,
-    YEARLY,
-    aoi_grid,
-    forest_frame,
-    hansen_on_grid,
-    load_static_stack,
-    year_image,
-)
+from pipelines.models.m03_features import aoi_grid, forest_frame, hansen_on_grid
+from pipelines.models.m03_region import FEATURES, GEE_FEATURES, LABELS_MN, SAMPLES_NAME
+from pipelines.models.m03_region import feature_image as region_feature_image
 from pipelines.models.m03_train import MODEL_NAME, MODEL_VERSION, map_publishable
 
 log = logging.getLogger("m03_predict")
@@ -60,7 +55,7 @@ def load_bundle() -> dict[str, Any]:
     # Trusted: written by our own m03_train run into git-ignored data/models (never downloaded).
     bundle: dict[str, Any] = joblib.load(path)
     if not set(bundle["features"]) <= set(FEATURES):
-        msg = "model features are not a subset of m03_features.FEATURES; retrain m03"
+        msg = "model features are not a subset of m03_region.FEATURES; retrain m03"
         raise RuntimeError(msg)
     return bundle
 
@@ -98,21 +93,22 @@ def main() -> None:
     model, calibrator = bundle["model"], bundle["calibrator"]
     feats: list[str] = list(bundle["features"])
 
-    yearly = download(
-        year_image(aoi_geometry(), year),
+    gee = download(
+        region_feature_image(aoi_geometry(), year).clip(aoi_geometry()),
         grid,
-        YEARLY,
+        GEE_FEATURES,
         dtype="float32",
         nodata=FETCH_NODATA,
-        chunk_px=1024,
+        chunk_px=768,  # 9 bands: 1024 px exceeded the 48 MB request limit
         workers=4,
     )
-    yearly[yearly == FETCH_NODATA] = np.nan
-    static = load_static_stack()
+    gee[gee == FETCH_NODATA] = np.nan
+    with rasterio.open(data_dir() / "features" / "access_osm.tif") as src:
+        access = src.read().astype(np.float32)
     inside = aoi_mask(grid.transform, grid.height, grid.width, grid.crs)
     forest = forest_frame(hansen_on_grid("treecover2000"), hansen_on_grid("lossyear"), year)
-    stack = np.concatenate([static, yearly])[[FEATURES.index(f) for f in feats]]
-    del static, yearly
+    stack = np.concatenate([gee, access])[[FEATURES.index(f) for f in feats]]
+    del gee, access
     target = inside & forest & np.all(np.isfinite(stack), axis=0)
     flat = np.flatnonzero(target)
     log.info("scoring %d forest pixels", flat.size)
@@ -130,10 +126,12 @@ def main() -> None:
     out[1].flat[flat] = np.round(np.clip(cal, 0, 1) * 100).astype(np.uint8)
 
     samples = pd.read_csv(
-        reference_dir() / "m03" / f"samples_v2_seed{int(cfg['validation']['random_seed'])}.csv"
+        reference_dir() / "m03" / f"{SAMPLES_NAME}_seed{int(cfg['validation']['random_seed'])}.csv"
     ).dropna(subset=feats)
     s0, s1 = (int(v) for v in mcfg["test_years"])
-    test_pos = samples[(samples["label"] == 1) & samples["year"].between(s0, s1)]
+    test_pos = samples[
+        (samples["label"] == 1) & samples["year"].between(s0, s1) & samples["in_pilot"]
+    ]
     test_cls = quantile_classes(model.predict_proba(test_pos[feats])[:, 1], breaks)
     cls_flat = out[0].flat[flat]
     class_stats = [

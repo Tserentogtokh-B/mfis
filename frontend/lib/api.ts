@@ -190,6 +190,17 @@ export const LayerSchema = z.object({
       low_confidence_min_obs: z.number().optional(),
       model: z.string().optional(),
       class_share: z.record(z.string(), z.number()).optional(),
+      class_stats: z
+        .array(
+          z.object({
+            class: z.number(),
+            forest_share: z.number(),
+            holdout_fire_share: z.number().optional(),
+          }),
+        )
+        .optional(),
+      holdout_positives: z.number().optional(),
+      holdout_years: z.tuple([z.number(), z.number()]).optional(),
       year_agreement_where_both: z.number().nullable().optional(),
       landtrendr_pixels_also_hansen: z.number().nullable().optional(),
       n_obs_median: z.number().optional(),

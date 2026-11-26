@@ -79,6 +79,7 @@ function ClassLegendDetail({
   const locale = useAppLocale();
   const legend = layer.legend_json;
   const shares = legend.class_share;
+  const stats = new Map((legend.class_stats ?? []).map((c) => [c.class, c]));
   return (
     <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
       <ul className="flex flex-col gap-1">
@@ -92,6 +93,19 @@ function ClassLegendDetail({
             <span className="flex-1">{t(`legend.${c.labelKey as "forest"}`)}</span>
             {shares?.[String(c.value)] !== undefined && (
               <span className="text-muted-foreground">{formatPercent(shares[String(c.value)], locale)}</span>
+            )}
+            {stats.get(c.value) && (
+              <span className="text-muted-foreground text-right">
+                {t("legend.forestShare", { share: formatPercent(stats.get(c.value)?.forest_share ?? 0, locale, 0) })}
+                {stats.get(c.value)?.holdout_fire_share !== undefined && (
+                  <>
+                    {" · "}
+                    {t("legend.fireShare", {
+                      share: formatPercent(stats.get(c.value)?.holdout_fire_share ?? 0, locale, 0),
+                    })}
+                  </>
+                )}
+              </span>
             )}
           </li>
         ))}
@@ -116,6 +130,15 @@ function ClassLegendDetail({
       )}
       {layer.slug === "burn-severity" && (
         <p className="text-muted-foreground leading-snug">{t("legend.severityNote")}</p>
+      )}
+      {layer.slug === "fire-susceptibility" && (
+        <p className="text-muted-foreground leading-snug">
+          {t("legend.susceptibilityNote", {
+            n: legend.holdout_positives ?? 0,
+            from: legend.holdout_years?.[0] ?? "",
+            to: legend.holdout_years?.[1] ?? "",
+          })}
+        </p>
       )}
       {legend.model && <p>{t("legend.model", { model: legend.model })}</p>}
       {layer.slug === "forest-mask" && (

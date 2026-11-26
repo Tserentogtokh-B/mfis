@@ -83,6 +83,18 @@ def brief_m03(report: dict[str, Any]) -> dict[str, Any]:
         "target": {"key": "holdout_roc_auc", "value": report["target_auc"]},
         "validation": [
             _item("holdout_roc_auc", ho["roc_auc"], ho["ci95"]["roc_auc"], n_test),
+            *(
+                [
+                    _item(
+                        "holdout_roc_auc_pilot",
+                        ho["pilot"]["roc_auc"],
+                        ho["pilot"]["ci95"]["roc_auc"],
+                        ho["pilot"]["positives"] + ho["pilot"]["negatives"],
+                    )
+                ]
+                if ho.get("pilot")
+                else []
+            ),
             _item("loyo_roc_auc", report["leave_year_out_train"]["roc_auc"], n=n_train),
         ],
         "map_published": float(ho["ci95"]["roc_auc"][0]) > 0.5,

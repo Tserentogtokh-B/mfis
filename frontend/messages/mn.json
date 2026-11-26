@@ -119,7 +119,10 @@
     "disturbanceUpTo": "{year} он хүртэлх эвдрэл",
     "disturbanceNote": "LandTrendr: зуны NBR цувааны хамгийн том уналт (≥ 0.10), ойд (Hansen 2000 бүрхэц ≥ 10%).",
     "agreement": "Hansen-тай хоёулаа илрүүлсэн пикселийн {share}-д он ±1 жилд таарсан.",
-    "alsoHansen": "LandTrendr-ийн эвдрэлийн {share} нь Hansen-д бас бий; үлдсэн нь доройтол (хэсэгчилсэн хорогдол) байж болно."
+    "alsoHansen": "LandTrendr-ийн эвдрэлийн {share} нь Hansen-д бас бий; үлдсэн нь доройтол (хэсэгчилсэн хорогдол) байж болно.",
+    "forestShare": "ой {share}",
+    "fireShare": "гал {share}",
+    "susceptibilityNote": "Харьцангуй ангилал: анги бүр туршилтын бүсийн ойн ~20%. «гал» — {from}–{to} онд энэ бүсэд илэрсэн ойн түймрийн ({n} нүд) тухайн ангид орсон хувь. Итгэлийн түвшин, шалгалтын үр дүнг модулийн картаас харна уу."
   },
   "modules": {
     "m01": {
@@ -295,8 +298,9 @@
       "oa_vs_silver_labels": "OA — мөнгөн шошго, 10 км блок CV",
       "f1_forest_vs_silver_labels": "F1 (ой) — мөнгөн шошго",
       "oa_reference": "OA — лавлах түүвэр, талбайгаар жинлэсэн",
-      "holdout_roc_auc": "ROC-AUC — цаг хугацааны шалгалт",
-      "loyo_roc_auc": "ROC-AUC — нэг түймрийн оныг хасах CV"
+      "holdout_roc_auc": "ROC-AUC — цаг хугацааны шалгалт (сургалтын бүс)",
+      "loyo_roc_auc": "ROC-AUC — нэг түймрийн оныг хасах CV",
+      "holdout_roc_auc_pilot": "ROC-AUC — шалгалт, зөвхөн туршилтын бүс"
     }
   },
   "metricKeys": {

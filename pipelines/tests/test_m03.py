@@ -46,3 +46,32 @@ def test_scores_and_bootstrap_bounds() -> None:
     for key in ("roc_auc", "pr_auc", "brier"):
         lo, hi = ci[key]
         assert lo <= s[key] <= hi
+
+
+def test_thin_keeps_one_point_per_cell() -> None:
+    import pandas as pd
+    from pyproj import Transformer
+
+    from pipelines.models.m03_region import thin
+
+    # Three points inside one 450 m cell (x 1111, y 11938) and one 5 km away, EPSG:32649.
+    xs = [500_100.0, 500_200.0, 500_300.0, 505_000.0]
+    ys = [5_372_150.0, 5_372_300.0, 5_372_200.0, 5_372_200.0]
+    lon, lat = Transformer.from_crs("EPSG:32649", "EPSG:4326", always_xy=True).transform(xs, ys)
+    out = thin(
+        pd.DataFrame({"lon": lon, "lat": lat}), 450.0, "EPSG:32649", np.random.default_rng(0)
+    )
+    assert len(out) == 2
+    assert lon[3] in out["lon"].tolist()
+
+
+def test_year_balanced_weights_equalise_years() -> None:
+    import pandas as pd
+
+    from pipelines.models.m03_train import sample_weights
+
+    years = pd.Series([2008] * 9 + [2015] * 3)
+    w = sample_weights(years, "year_balanced")
+    assert w[:9].sum() == pytest.approx(w[9:].sum())
+    assert w.mean() == pytest.approx(1.0)
+    assert (sample_weights(years, "none") == 1).all()

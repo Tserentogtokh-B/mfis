@@ -1,7 +1,9 @@
 """Module 03 fire susceptibility: XGBoost, event-level CV, calibration, holdout (§7.4, §8).
 
-1. Samples from ``m03_samples``: MODIS burned forest 2001-2023 (training) and VIIRS forest
-   detections 2024-2026 (temporal holdout), each with 1:3 random forest negatives per year.
+1. Samples from ``m03_region`` over the training region (Khentii, Selenge, Töv + enclaves):
+   MODIS burned forest 2001-2023 (training) and VIIRS forest detections 2024-2026 (temporal
+   holdout), each with 1:3 random forest negatives per year. The holdout is reported for the
+   whole region (primary, decides publication) and for the pilot AOI alone.
 2. Candidate designs (feature set x sample weighting, ``m03_risk.candidates``) are compared by
    **leave-one-fire-year-out** ROC-AUC on training years only: a fire year is one or a few
    events, so this measures transfer to an unseen event. 10 km block CV is also reported, but
@@ -11,7 +13,7 @@
    Brier with bootstrap 95 % CIs, calibration curve (§8 target AUC >= 0.80).
 4. SHAP (TreeExplainer) global mean |SHAP| and partial dependence of the top 3 features.
 5. Writes ``data/reference/m03/metrics.json``, ``docs/model_cards/m03.md``, the model bundle
-   ``data/models/m03_xgb_susceptibility_v2.joblib`` and the registry entry.
+   ``data/models/m03_xgb_susceptibility_v3.joblib`` and the registry entry.
 
 Calibrated probabilities refer to the 1:3 case-control design (prevalence 0.25): they rank
 locations (relative susceptibility), not an absolute annual probability.
@@ -44,19 +46,31 @@ from pipelines.common.config import REPO_ROOT, data_dir, load_config, reference_
 from pipelines.gee.session import initialize
 from pipelines.models import registry
 from pipelines.models.m01_train import git_commit
-from pipelines.models.m03_features import CLIMATE, FEATURES, LABELS_MN
-from pipelines.models.m03_samples import build as build_samples
+from pipelines.models.m03_region import CLIMATE, FEATURES, LABELS_MN
+from pipelines.models.m03_region import build as build_samples
 from pipelines.validation.m01_accuracy import confidence_level
 
 log = logging.getLogger("m03_train")
 
 MODEL_NAME = "m03_xgb_susceptibility"
-MODEL_VERSION = "v2"
+MODEL_VERSION = "v3"
 
 FEATURE_SETS = {
     "all": FEATURES,
     "no_climatology": [f for f in FEATURES if f not in CLIMATE],
 }
+
+
+def holdout_scores(y: np.ndarray, p: np.ndarray, n_boot: int, seed: int) -> dict[str, Any] | None:
+    """Scores with bootstrap CIs, or None when a class has fewer than 2 samples."""
+    if min(int((y == 1).sum()), int((y == 0).sum())) < 2:
+        return None
+    return {
+        **scores(y, p),
+        "ci95": bootstrap_ci(y, p, n_boot, seed),
+        "positives": int((y == 1).sum()),
+        "negatives": int((y == 0).sum()),
+    }
 
 
 def make_model(params: dict[str, Any], seed: int) -> XGBClassifier:
@@ -235,6 +249,12 @@ def train() -> dict[str, Any]:
     raw_te = model.predict_proba(test_df[feats])[:, 1]
     cal_te = calibrator.predict(raw_te)
     n_boot = int(mcfg["bootstrap_resamples"])
+    pilot = test_df["in_pilot"].to_numpy(dtype=bool)
+    by_year = {
+        str(y): holdout_scores(y_te[m], cal_te[m], n_boot, seed)
+        for y in sorted(test_df["year"].unique())
+        if (m := (test_df["year"] == y).to_numpy()).any()
+    }
     test_metrics = scores(y_te, cal_te)
     importance = shap_summary(model, train_df[feats])
     target = float(mcfg["target_auc"])
@@ -252,6 +272,7 @@ def train() -> dict[str, Any]:
         "samples": {
             "train": {
                 "years": [t0, t1],
+                "region_km2": 204760,
                 "label_source": "MODIS MCD64A1 burned area",
                 "positives": int(train_df["label"].sum()),
                 "negatives": int((train_df["label"] == 0).sum()),
@@ -284,6 +305,9 @@ def train() -> dict[str, Any]:
             "ci95": bootstrap_ci(y_te, cal_te, n_boot, seed),
             "bootstrap_resamples": n_boot,
             "calibration_curve": _curve(y_te, cal_te, 5),
+            "region": "training region (Khentii, Selenge, Töv + enclaves)",
+            "pilot": holdout_scores(y_te[pilot], cal_te[pilot], n_boot, seed),
+            "by_year": by_year,
         },
         "oof_calibration_curve": _curve(y_oof, calibrator.predict(oof), 10),
         "target_auc": target,
@@ -336,8 +360,10 @@ def write_model_card(report: dict[str, Any]) -> Path:
         "магадлал харьцангуй өндөр вэ. Өдрийн адгийн анги = энэ анги × тухайн өдрийн FWI анги.",
         "",
         "## Өгөгдөл",
+        "- Сургалтын бүс: Хэнтий, Сэлэнгэ, Төв аймаг + Улаанбаатар, Дархан-Уул"
+        " (~204,760 км²); газрын зургийг туршилтын бүсэд гаргана.",
         f"- Сургалт {tr['years'][0]}–{tr['years'][1]}: MODIS MCD64A1 шатсан ойн пиксел"
-        f" (~450 м нүдэнд жилд нэг, жилд ≤ 1,500) — {tr['positives']} эерэг,"
+        f" (~450 м нүдэнд нэг, жилд ≤ 1,500) — {tr['positives']} эерэг,"
         f" {tr['negatives']} сөрөг.",
         f"- Шалгалт {te['years'][0]}–{te['years'][1]}: NASA FIRMS VIIRS (итгэл n/h), ойд, 375 м"
         f" нүдэнд жилд нэг — {te['positives']} эерэг, {te['negatives']} сөрөг.",
@@ -345,8 +371,8 @@ def write_model_card(report: dict[str, Any]) -> Path:
         " галын цэгээс ≥ 1 км.",
         "- Ой: Hansen treecover2000 ≥ 10% ба тухайн оноос өмнө хорогдолгүй.",
         "- Шинж: рельеф (GLO-30), Hansen модны бүрхэц 2000, OSM зам/суурин хүртэлх зай,",
-        "  ERA5-Land FWI/ISI/DC-ийн 4–7-р сарын олон жилийн дундаж (2012–2023), өмнөх зуны",
-        "  Landsat 5/7/8/9 NDVI/NDMI.",
+        "  ERA5-Land-ийн 4–7-р сарын олон жилийн дундаж (2012–2023: хамгийн их температур,",
+        "  хур тунадас, хөрсний чийг), өмнөх зуны Landsat 5/7/8/9 NDVI/NDMI.",
         f"- Seed {report['random_seed']}, git {report['git_commit']},"
         f" сургасан {report['trained_at']}.",
         "",
@@ -363,7 +389,13 @@ def write_model_card(report: dict[str, Any]) -> Path:
         f"- Цаг хугацааны holdout {te['years'][0]}–{te['years'][1]}: ROC-AUC {ho['roc_auc']:.3f}"
         f" ({_fmt_ci(ci['roc_auc'])}), PR-AUC {ho['pr_auc']:.3f} ({_fmt_ci(ci['pr_auc'])}),"
         f" Brier {ho['brier']:.3f} ({_fmt_ci(ci['brier'])}); 95% CI —"
-        f" {ho['bootstrap_resamples']} bootstrap.",
+        f" {ho['bootstrap_resamples']} bootstrap; бүс даяар.",
+        (
+            f"- Зөвхөн туршилтын бүс: ROC-AUC {ho['pilot']['roc_auc']:.3f}"
+            f" ({_fmt_ci(ho['pilot']['ci95']['roc_auc'])}), эерэг {ho['pilot']['positives']}."
+            if ho.get("pilot")
+            else "- Зөвхөн туршилтын бүс: шалгах түүвэр хангалтгүй."
+        ),
         f"- §8 зорилт AUC ≥ {report['target_auc']:.2f}: {verdict}. Итгэлийн түвшин:"
         f" {CONFIDENCE_MN[report['confidence']]}.",
         "- Газрын зураг: "
@@ -376,17 +408,25 @@ def write_model_card(report: dict[str, Any]) -> Path:
         ),
         "",
         "## Хязгаарлалт",
-        "- Шалгалтын онуудад ойн түймэр цөөн (2025 онд нэг гол түймэр); CI өргөн.",
+        "- Шалгалтын онууд (2024–2026) цөөн түймрийн үйл явдалтай; CI өргөн.",
         "- Сургалтын шошго (MODIS 500 м шатсан талбай) ба шалгалтын шошго (VIIRS идэвхтэй гал)",
         "  өөр төрлийн; MODIS нь жижиг, газрын түймрийг алддаг, 500 м пиксел хэсэгчлэн шатсан",
         "  байж болно.",
         "- Калибрацилсан магадлал нь 1:3 загварын (25% давтамж) харьцангуй үнэлгээ; жилийн",
         "  бодит магадлал биш; газрын зурагт 5 квантиль ангиар (Маш бага … Маш өндөр).",
-        "- Түймрийн байршил жил бүр өөр орчинд (2009, 2015 онд эсрэг хэв маяг) гарсан: энэ",
-        "  бүсийн статик шинж (рельеф, бүрхэц, хүртээмж) үйл явдал хооронд шилжихгүй байна.",
+        *(
+            [
+                "- Нэг оныг хасах CV 0.6-аас доош: түймрийн байршил жил бүр өөр орчинд гардаг тул",
+                "  статик шинж (рельеф, бүрхэц, хүртээмж) үйл явдал хооронд муу шилждэг.",
+            ]
+            if loyo["roc_auc"] < 0.6
+            else []
+        ),
         "- Ойн төрөл (зүйл) одоогоор шинж болоогүй (тооллогын өгөгдөл хүлээгдэж байна).",
-        "- v1 (зөвхөн VIIRS 2012–2023): нэг оныг хасах AUC ≈ 0.57, holdout AUC 0.34 — 2019 оны",
-        "  нэг том түймрийн байршлыг цээжилсэн тул ашиглаагүй.",
+        "- Уур амьсгалын шинж ERA5-Land 0.1° (~9 км, bilinear): газрын зурагт ангийн хил торны",
+        "  дагуу шулуун хэлбэртэй гарч болно.",
+        "- v1 (зөвхөн VIIRS, туршилтын бүс): holdout AUC 0.34; v2 (MCD64A1, туршилтын бүс):",
+        "  нэг оныг хасах AUC 0.52, holdout 0.31 — үйл явдал цөөн (methods 3.3–3.5).",
         "",
         "## Хэрэглэж болохгүй нөхцөл",
         "- Нэг өдрийн түймрийн таамаг биш (тэр нь FWI-тэй хослуулсан адгийн анги).",

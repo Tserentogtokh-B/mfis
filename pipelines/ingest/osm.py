@@ -9,13 +9,18 @@ Output ``data/features/access_osm.tif`` on the shared 30 m AOI grid (float32, km
 ``dist_road_km``, ``dist_settlement_km``. Distances are Euclidean in the storage UTM zone and
 computed on a grid padded by ``PAD_M`` so features just outside the AOI count.
 
+``--region m03`` writes ``access_osm_region_m03.tif`` over the module 03 training region at
+``m03_risk.training_region.distance_scale_m`` (same CRS and method).
+
 Usage::
 
     python -m pipelines.ingest.osm
+    python -m pipelines.ingest.osm --region m03
 """
 
 from __future__ import annotations
 
+import argparse
 import logging
 from pathlib import Path
 
@@ -24,8 +29,10 @@ import numpy as np
 import rasterio
 from rasterio.features import rasterize
 from scipy.ndimage import distance_transform_edt
+from shapely.geometry.base import BaseGeometry
 
 from pipelines.aoi.pilot import load_pilot_aoi
+from pipelines.aoi.region import load_training_region
 from pipelines.common.config import data_dir, load_config, load_datasets, reference_dir
 from pipelines.common.grid import Grid, grid_for
 from pipelines.common.http import download
@@ -76,14 +83,16 @@ def crop_to(arr: np.ndarray, outer: Grid, inner: Grid) -> np.ndarray:
     return arr[row0 : row0 + inner.height, col0 : col0 + inner.width]
 
 
-def build() -> Path:
-    """Write ``data/features/access_osm.tif``."""
+def build(
+    geom: BaseGeometry | None = None, scale_m: float = SCALE_M, name: str = "access_osm"
+) -> Path:
+    """Write ``data/features/<name>.tif`` over ``geom`` (default: the pilot AOI, 30 m)."""
     crs = str(load_config()["crs"]["storage_utm_khentii"])
-    aoi = load_pilot_aoi()
-    grid = grid_for(aoi, crs, SCALE_M)
-    outer = grid_for(aoi, crs, SCALE_M, pad_m=PAD_M)
-    minx, miny, maxx, maxy = aoi.bounds
-    bbox = (minx - 0.3, miny - 0.3, maxx + 0.3, maxy + 0.3)  # > PAD_M at 48-50 N
+    area = load_pilot_aoi() if geom is None else geom
+    grid = grid_for(area, crs, scale_m)
+    outer = grid_for(area, crs, scale_m, pad_m=PAD_M)
+    minx, miny, maxx, maxy = area.bounds
+    bbox = (minx - 0.3, miny - 0.3, maxx + 0.3, maxy + 0.3)  # > PAD_M at 46-51 N
     zip_path = fetch_extract()
     roads = read_layer(zip_path, "gis_osm_roads_free_1", bbox)
     roads = roads[~roads["fclass"].isin(NON_VEHICLE)].to_crs(crs)
@@ -96,7 +105,7 @@ def build() -> Path:
             crop_to(distance_km(places.geometry, outer), outer, grid),
         ]
     )
-    dest = data_dir() / "features" / "access_osm.tif"
+    dest = data_dir() / "features" / f"{name}.tif"
     dest.parent.mkdir(parents=True, exist_ok=True)
     profile = {
         "driver": "GTiff",
@@ -115,14 +124,26 @@ def build() -> Path:
         dst.write(stack)
         dst.descriptions = tuple(BANDS)
         dst.update_tags(source=zip_path.name, license="ODbL 1.0")
-    log.info("wrote %s", dest)
+    log.info("wrote %s (%dx%d)", dest, grid.width, grid.height)
     return dest
+
+
+def region_path() -> Path:
+    """Distance raster over the module 03 training region."""
+    return data_dir() / "features" / "access_osm_region_m03.tif"
 
 
 def main() -> None:
     """CLI entry point."""
+    parser = argparse.ArgumentParser(description="OSM access distances")
+    parser.add_argument("--region", choices=["m03"], help="module 03 training region")
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    build()
+    if args.region == "m03":
+        scale = float(load_config()["m03_risk"]["training_region"]["distance_scale_m"])
+        build(load_training_region(), scale, region_path().stem)
+    else:
+        build()
 
 
 if __name__ == "__main__":

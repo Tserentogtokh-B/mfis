@@ -10,14 +10,20 @@
 * ``in_forest`` is **provisional**: Hansen v1.13 ``treecover2000 >= treecover_threshold_pct``
   at the detection point, until the module-01 forest mask exists.
 * Output: ``data/reference/firms/firms_aoi.csv`` loaded by ``manage.py load_fires``.
+* ``--region m03``: the module 03 training region (``m03_risk.training_region``) for the
+  holdout years only (``m03_risk.test_years``), cached under ``firms/region_m03/`` and written to
+  ``firms/firms_region_m03.csv`` without the provisional forest flag (forest is tested in
+  Earth Engine at sampling time).
 
 Usage::
 
     python -m pipelines.ingest.firms
+    python -m pipelines.ingest.firms --region m03
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import logging
@@ -33,6 +39,7 @@ import rasterio
 import requests
 
 from pipelines.aoi.pilot import load_pilot_aoi
+from pipelines.aoi.region import load_training_region
 from pipelines.common.config import load_config, load_datasets, reference_dir
 from pipelines.ingest.hansen import fetch_tiles
 
@@ -191,24 +198,17 @@ def treecover_at(
     return out
 
 
-def main() -> None:
-    """Download, merge, flag and write the AOI fire table."""
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    key = os.environ.get("FIRMS_MAP_KEY", "").strip()
-    if not key:
-        msg = "FIRMS_MAP_KEY is empty (docs/setup_access.md)"
-        raise SystemExit(msg)
+def collect(
+    key: str, bbox_t: tuple[float, float, float, float], cache: Path, first: date, last: date
+) -> list[dict[str, str]]:
+    """Unique vegetation-fire detections in ``bbox_t`` between ``first`` and ``last``."""
     cfg = load_config()["firms"]
-    minx, miny, maxx, maxy = load_pilot_aoi().bounds
-    pad = float(cfg["bbox_buffer_deg"])
-    bbox_t = (minx - pad, miny - pad, maxx + pad, maxy + pad)
     bbox = ",".join(f"{v:.4f}" for v in bbox_t)
-    cache = reference_dir() / "firms"
-    today = date.today()
-    spans = plan(availability(key), date.fromisoformat(str(cfg["first_date"])), today)
-    rows: list[dict[str, str]] = []
-    n_req = 0
-    n_static = 0
+    spans = [
+        (src, max(a, first), min(b, last))
+        for src, a, b in plan(availability(key), first, last)
+        if max(a, first) <= min(b, last)
+    ]
     guard = QuotaGuard(key, float(cfg["quota_fraction"]))
     limiter = threading.Lock()
     last_start = [0.0]
@@ -233,6 +233,9 @@ def main() -> None:
         jobs.extend((source, w, n, source.endswith("_SP")) for w, n in wins)
     with ThreadPoolExecutor(max_workers=int(cfg["workers"])) as pool:
         results = list(pool.map(paced_fetch, jobs))
+    rows: list[dict[str, str]] = []
+    n_req = 0
+    n_static = 0
     for source, text, cached in results:
         if not cached:
             n_req += 1
@@ -249,7 +252,6 @@ def main() -> None:
         n_static,
         n_req,
     )
-
     seen: set[tuple[str, str, str, str, str]] = set()
     uniq = []
     for r in rows:
@@ -257,15 +259,15 @@ def main() -> None:
         if k not in seen:
             seen.add(k)
             uniq.append(r)
-    lons = np.array([float(r["longitude"]) for r in uniq])
-    lats = np.array([float(r["latitude"]) for r in uniq])
-    tc = treecover_at(lons, lats, bbox_t) if uniq else np.array([], dtype=np.int16)
-    thr = int(load_config()["aoi"]["treecover_threshold_pct"])
-    out_path = cache / "firms_aoi.csv"
+    return uniq
+
+
+def write_table(rows: list[dict[str, str]], out_path: Path, forest: np.ndarray | None) -> None:
+    """Write the detection table (``in_forest`` empty when ``forest`` is None)."""
     with out_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
         writer.writeheader()
-        for r, cover in zip(uniq, tc, strict=True):
+        for i, r in enumerate(rows):
             writer.writerow(
                 {
                     "source": r["source"],
@@ -276,11 +278,46 @@ def main() -> None:
                     "confidence": r["confidence"],
                     "frp": r["frp"],
                     "daynight": r["daynight"],
-                    "in_forest": int(cover >= thr),
+                    "in_forest": "" if forest is None else int(forest[i]),
                 }
             )
-    forest = int((tc >= thr).sum())
-    print(f"wrote {out_path}: {len(uniq)} detections, {forest} in forest (provisional)")
+
+
+def main() -> None:
+    """Download, merge, flag and write the pilot (default) or m03 region fire table."""
+    parser = argparse.ArgumentParser(description="NASA FIRMS VIIRS ingest")
+    parser.add_argument("--region", choices=["m03"], help="module 03 training region")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    key = os.environ.get("FIRMS_MAP_KEY", "").strip()
+    if not key:
+        msg = "FIRMS_MAP_KEY is empty (docs/setup_access.md)"
+        raise SystemExit(msg)
+    cfg = load_config()
+    pad = float(cfg["firms"]["bbox_buffer_deg"])
+    today = date.today()
+    if args.region == "m03":
+        minx, miny, maxx, maxy = load_training_region().bounds
+        bbox_t = (minx - pad, miny - pad, maxx + pad, maxy + pad)
+        first = date(int(cfg["m03_risk"]["test_years"][0]), 1, 1)
+        cache = reference_dir() / "firms" / "region_m03"
+        rows = collect(key, bbox_t, cache, first, today)
+        out_path = reference_dir() / "firms" / "firms_region_m03.csv"
+        write_table(rows, out_path, None)
+        print(f"wrote {out_path}: {len(rows)} detections")
+        return
+    minx, miny, maxx, maxy = load_pilot_aoi().bounds
+    bbox_t = (minx - pad, miny - pad, maxx + pad, maxy + pad)
+    cache = reference_dir() / "firms"
+    rows = collect(key, bbox_t, cache, date.fromisoformat(str(cfg["firms"]["first_date"])), today)
+    lons = np.array([float(r["longitude"]) for r in rows])
+    lats = np.array([float(r["latitude"]) for r in rows])
+    tc = treecover_at(lons, lats, bbox_t) if rows else np.array([], dtype=np.int16)
+    thr = int(cfg["aoi"]["treecover_threshold_pct"])
+    out_path = cache / "firms_aoi.csv"
+    write_table(rows, out_path, tc >= thr)
+    n_forest = int((tc >= thr).sum())
+    print(f"wrote {out_path}: {len(rows)} detections, {n_forest} in forest (provisional)")
 
 
 if __name__ == "__main__":
