@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import yaml
 from django.conf import settings
 from django.db import connection
 from drf_spectacular.utils import extend_schema
@@ -17,6 +18,40 @@ from rest_framework.views import APIView
 from apps.common.modules import MODULES
 
 GLOSSARY_PATH = Path(__file__).with_name("glossary.json")
+
+
+@cache
+def load_sources() -> list[dict[str, Any]]:
+    """Dataset registry (``pipelines/config/datasets.yaml``) reduced to attribution fields."""
+    path = settings.MFIS_CONFIG_DIR / "datasets.yaml"
+    with path.open(encoding="utf-8") as fh:
+        datasets: dict[str, dict[str, Any]] = yaml.safe_load(fh)["datasets"]
+    out = []
+    for slug, ds in datasets.items():
+        license_ = ds.get("license")
+        if license_ is None and isinstance(ds.get("levels"), dict):
+            license_ = "; ".join(f"{k}: {v['license']}" for k, v in ds["levels"].items())
+        out.append(
+            {
+                "slug": slug,
+                "title": ds["title"],
+                "provider": ds.get("provider"),
+                "license": license_,
+                "attribution": ds.get("attribution"),
+                "modules": [str(m) for m in ds.get("modules", [])],
+                "verified": bool(ds.get("verified", False)),
+            }
+        )
+    return out
+
+
+class SourcesView(APIView):
+    """``GET /sources`` — every dataset with licence and mandatory attribution (§4.3)."""
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        """Return the dataset attribution list."""
+        return Response({"sources": load_sources()})
 
 
 @cache

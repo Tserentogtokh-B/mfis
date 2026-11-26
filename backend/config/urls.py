@@ -6,7 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.analysis.views import AoiSummaryView, ModelCardView
 from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
-from apps.common.views import GlossaryView, HealthView, ModulesView
+from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
 from apps.fires.views import FireListView
 from apps.layers.views import LayerListView
 
@@ -14,6 +14,7 @@ api_v1 = [
     path("health", HealthView.as_view(), name="health"),
     path("modules", ModulesView.as_view(), name="modules"),
     path("glossary", GlossaryView.as_view(), name="glossary"),
+    path("sources", SourcesView.as_view(), name="sources"),
     path("admin-units", AdminUnitListView.as_view(), name="admin-units"),
     path("admin-units/<int:pk>", AdminUnitDetailView.as_view(), name="admin-unit-detail"),
     path("aoi", AoiListCreateView.as_view(), name="aoi-list"),

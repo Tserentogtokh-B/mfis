@@ -40,6 +40,14 @@ def test_glossary_terms_complete(api: APIClient) -> None:
             assert term[field], (term["key"], field)
 
 
+def test_sources_list_attributions(api: APIClient) -> None:
+    sources = {s["slug"]: s for s in api.get("/api/v1/sources").json()["sources"]}
+    assert "Copernicus" in sources["sentinel2_l2a"]["attribution"]
+    assert sources["hansen_gfc"]["license"] == "CC BY 4.0"
+    assert "ODbL" in sources["geoboundaries_mng"]["license"]
+    assert all(s["title"] for s in sources.values())
+
+
 def test_modules_registry(api: APIClient) -> None:
     modules = api.get("/api/v1/modules").json()["modules"]
     assert [m["id"] for m in modules if m["mvp"]] == ["m01", "m02", "m03", "m07"]

@@ -101,6 +101,11 @@ class AoiListCreateView(generics.ListCreateAPIView[Aoi]):
             properties["repaired"] = clean.was_repaired
         else:
             assert admin_unit is not None  # guaranteed by serializer validation
+            existing = Aoi.objects.filter(
+                admin_unit=admin_unit, source=Aoi.Source.ADMIN, key__isnull=True
+            ).first()
+            if existing is not None:  # selecting the same sum twice reuses its AOI
+                return Response(AoiGeoSerializer(existing).data, status=status.HTTP_200_OK)
             geom = admin_unit.geom
             area_ha = admin_unit.area_ha or area_ha_of(geom)
         aoi = Aoi.objects.create(

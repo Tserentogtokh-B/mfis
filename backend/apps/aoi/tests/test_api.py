@@ -40,6 +40,9 @@ def test_create_aoi_from_admin_unit(api: APIClient, khentii_units: dict[str, Adm
     assert props["source"] == "admin"
     assert props["name_mn"] == "Батширээт сум"
     assert props["area_ha"] == 700_000
+    again = api.post("/api/v1/aoi", {"admin_unit": unit.pk}, format="json")
+    assert again.status_code == 200
+    assert again.json()["id"] == resp.json()["id"]
 
 
 def test_create_aoi_error_envelope(api: APIClient) -> None:
