@@ -19,7 +19,11 @@ from apps.layers.models import Layer
 
 def aoi_area_metric(aoi: Aoi) -> dict[str, Any]:
     """The AOI's own area, a measured quantity with full provenance."""
-    sources = list(aoi.properties.get("sources", [])) or [f"user_{aoi.source}"]
+    sources = list(aoi.properties.get("sources", []))
+    if not sources:
+        # Admin-unit AOIs inherit the boundary dataset; drawn/uploaded ones come from the user.
+        is_admin = aoi.source == Aoi.Source.ADMIN
+        sources = ["geoboundaries_mng"] if is_admin else [f"user_{aoi.source}"]
     return {
         "key": "aoi_area",
         "value": round(aoi.area_ha, 1),

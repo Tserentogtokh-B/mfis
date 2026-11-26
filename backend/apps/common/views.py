@@ -26,6 +26,8 @@ def load_sources() -> list[dict[str, Any]]:
     path = settings.MFIS_CONFIG_DIR / "datasets.yaml"
     with path.open(encoding="utf-8") as fh:
         datasets: dict[str, dict[str, Any]] = yaml.safe_load(fh)["datasets"]
+    y0, y1 = settings.MFIS_CONFIG["preprocess"]["years"]
+    years = f"{y0}–{y1}"
     out = []
     for slug, ds in datasets.items():
         license_ = ds.get("license")
@@ -37,7 +39,7 @@ def load_sources() -> list[dict[str, Any]]:
                 "title": ds["title"],
                 "provider": ds.get("provider"),
                 "license": license_,
-                "attribution": ds.get("attribution"),
+                "attribution": (ds.get("attribution") or "").replace("{year}", years) or None,
                 "modules": [str(m) for m in ds.get("modules", [])],
                 "verified": bool(ds.get("verified", False)),
             }

@@ -6,6 +6,7 @@ import pytest
 from conftest import square
 from rest_framework.test import APIClient
 
+from apps.aoi.models import AdminUnit
 from apps.common.metrics import MetricSerializer
 
 pytestmark = pytest.mark.django_db
@@ -33,6 +34,15 @@ def test_summary_area_metric_has_full_provenance(api: APIClient) -> None:
     assert serializer.is_valid(), serializer.errors
     assert area["unit"] == "ha"
     assert area["method"] == "ST_Area in EPSG:6933"
+
+
+def test_admin_unit_aoi_area_cites_boundaries(
+    api: APIClient, khentii_units: dict[str, AdminUnit]
+) -> None:
+    unit = khentii_units["binder"]
+    aoi_id = api.post("/api/v1/aoi", {"admin_unit": unit.pk}, format="json").json()["id"]
+    area = api.get(f"/api/v1/aoi/{aoi_id}/summary").json()["aoi"]["area"]
+    assert area["sources"] == ["geoboundaries_mng"]
 
 
 def test_summary_404(api: APIClient) -> None:

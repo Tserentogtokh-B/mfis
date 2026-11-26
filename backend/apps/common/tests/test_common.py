@@ -42,7 +42,10 @@ def test_glossary_terms_complete(api: APIClient) -> None:
 
 def test_sources_list_attributions(api: APIClient) -> None:
     sources = {s["slug"]: s for s in api.get("/api/v1/sources").json()["sources"]}
-    assert "Copernicus" in sources["sentinel2_l2a"]["attribution"]
+    assert sources["sentinel2_l2a"]["attribution"] == (
+        "Contains modified Copernicus Sentinel data [2017–2025]."
+    )
+    assert sources["wri_gdm_drivers"]["attribution"] is None
     assert sources["hansen_gfc"]["license"] == "CC BY 4.0"
     assert "ODbL" in sources["geoboundaries_mng"]["license"]
     assert all(s["title"] for s in sources.values())
