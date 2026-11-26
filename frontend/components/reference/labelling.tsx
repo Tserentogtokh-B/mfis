@@ -1,13 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, SkipForward, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, SkipForward, Undo2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { BrandMark } from "@/components/brand";
+import { SiteHeader } from "@/components/layout/site-header";
 import type { ReferenceBasemap } from "@/components/reference/reference-map";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Link } from "@/i18n/navigation";
 import {
   api,
   type LabelInput,
@@ -323,37 +322,34 @@ export function Labelling() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="bg-card flex h-14 shrink-0 items-center gap-3 border-b px-4">
-        <Link href="/" className="flex items-center gap-2.5" aria-label={t("back")}>
-          <BrandMark />
-          <span className="hidden font-bold tracking-tight sm:inline">MFIS</span>
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">{t("title")}</h1>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground hidden text-xs md:inline">{t("interpreter")}</span>
+      <SiteHeader
+        active="reference"
+        stripRight={t("title")}
+        actions={
           <ToggleGroup
             type="single"
-            variant="outline"
-            size="sm"
             value={interpreter ?? ""}
             onValueChange={chooseInterpreter}
             aria-label={t("interpreter")}
+            className="rounded-full border border-[var(--nav-border)] p-0.5"
           >
-            <ToggleGroupItem value="a" aria-label={t("interpreterA")}>
+            <ToggleGroupItem
+              value="a"
+              aria-label={t("interpreterA")}
+              className="h-9 rounded-full px-3 text-[var(--nav-muted)] hover:bg-[var(--nav-hover)] hover:text-[var(--nav-foreground)] data-[state=on]:bg-emerald-400 data-[state=on]:text-emerald-950"
+            >
               A
             </ToggleGroupItem>
-            <ToggleGroupItem value="b" aria-label={t("interpreterB")}>
+            <ToggleGroupItem
+              value="b"
+              aria-label={t("interpreterB")}
+              className="h-9 rounded-full px-3 text-[var(--nav-muted)] hover:bg-[var(--nav-hover)] hover:text-[var(--nav-foreground)] data-[state=on]:bg-emerald-400 data-[state=on]:text-emerald-950"
+            >
               B
             </ToggleGroupItem>
           </ToggleGroup>
-        </div>
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
-          <Link href="/">
-            <ArrowLeft aria-hidden />
-            <span className="hidden sm:inline">{t("back")}</span>
-          </Link>
-        </Button>
-      </header>
+        }
+      />
 
       {interpreter === null ? (
         <div className="mx-auto flex max-w-lg flex-col items-center gap-4 p-8 text-center">
@@ -377,8 +373,8 @@ export function Labelling() {
           {t("loadError", { reason: errorMessage(set.error) })}
         </div>
       ) : sample ? (
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="relative min-h-[45vh] flex-1">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 sm:px-4 lg:flex-row">
+          <div className="relative min-h-[45vh] flex-1 overflow-hidden rounded-3xl border shadow-sm">
             <ReferenceMap sample={sample} basemap={basemap} truecolor={truecolor} />
             <div className="bg-card/95 absolute top-3 left-3 flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs shadow-sm">
               <span className="font-mono text-sm font-semibold">{sample.sample_id}</span>
@@ -405,7 +401,7 @@ export function Labelling() {
           </div>
 
           <aside
-            className="bg-background flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-l p-4 lg:w-[400px]"
+            className="bg-card flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl border p-4 shadow-sm lg:w-[400px]"
             aria-label={t("panel")}
           >
             <div className="flex flex-col gap-1.5">

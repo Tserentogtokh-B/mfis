@@ -4,11 +4,12 @@ import { PanelRightOpen } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 
+import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { FooterLinks } from "@/components/layout/footer-links";
 import { RegionSearch } from "@/components/layout/region-search";
-import { TopBar } from "@/components/layout/top-bar";
+import { LegendDock } from "@/components/map/legend-dock";
 import { AnalysisPanel, AnalysisPanelContent } from "@/components/panels/analysis-panel";
-import { LayerPanel, LayerPanelContent } from "@/components/panels/layer-panel";
+import { BASE_LAYERS } from "@/components/panels/layer-panel";
 import { YearTimeline } from "@/components/timeline/year-timeline";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,11 +26,11 @@ const ForestMap = dynamic(() => import("@/components/map/forest-map"), {
   loading: () => <div className="bg-map-surface h-full w-full" />,
 });
 
-/** Map-centred analyst dashboard (CLAUDE.md §6.1). */
+const BASE_SLUGS: ReadonlySet<string> = new Set(BASE_LAYERS.map((b) => b.slug));
+
+/** Map-centred analyst dashboard under the floating site header (CLAUDE.md §6.1). */
 export function Dashboard() {
   const t = useTranslations();
-  const mobileLayersOpen = useDashboard((s) => s.mobileLayersOpen);
-  const setMobileLayersOpen = useDashboard((s) => s.setMobileLayersOpen);
   const mobileAnalysisOpen = useDashboard((s) => s.mobileAnalysisOpen);
   const setMobileAnalysisOpen = useDashboard((s) => s.setMobileAnalysisOpen);
 
@@ -41,11 +42,15 @@ export function Dashboard() {
       >
         {t("app.skipToMap")}
       </a>
-      <TopBar />
-      <div className="relative flex min-h-0 flex-1">
-        <LayerPanel />
-        <main id="map" className="relative min-w-0 flex-1" tabIndex={-1}>
+      <DashboardHeader />
+      <div className="relative flex min-h-0 flex-1 gap-3 px-3 pb-2 sm:px-4">
+        <main
+          id="map"
+          className="relative min-w-0 flex-1 overflow-hidden rounded-3xl border shadow-sm"
+          tabIndex={-1}
+        >
           <ForestMap />
+          <LegendDock hidden={BASE_SLUGS} />
           <Button
             className="absolute bottom-10 left-1/2 z-10 -translate-x-1/2 gap-2 rounded-full shadow-lg lg:hidden"
             onClick={() => setMobileAnalysisOpen(true)}
@@ -59,18 +64,6 @@ export function Dashboard() {
       <YearTimeline />
 
       <RegionSearch />
-
-      <Sheet open={mobileLayersOpen} onOpenChange={setMobileLayersOpen}>
-        <SheetContent side="left" className="w-[88vw] max-w-sm gap-0 p-0">
-          <SheetHeader className="border-b">
-            <SheetTitle>{t("layers.title")}</SheetTitle>
-            <SheetDescription className="sr-only">{t("layers.title")}</SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <LayerPanelContent />
-          </div>
-        </SheetContent>
-      </Sheet>
 
       <Sheet open={mobileAnalysisOpen} onOpenChange={setMobileAnalysisOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-2xl p-0">

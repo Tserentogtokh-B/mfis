@@ -107,6 +107,20 @@ export function formatDate(iso: string, locale: AppLocale = "mn"): string {
   }).format(Date.UTC(y, m - 1, d));
 }
 
+const MN_WEEKDAYS = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"] as const;
+
+/** Today's local date for the header strip, e.g. "2026.11.27 • Баасан". */
+export function formatToday(date: Date, locale: AppLocale = "mn"): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const weekday =
+    locale === "mn"
+      ? MN_WEEKDAYS[date.getDay()]
+      : new Intl.DateTimeFormat("en", { weekday: "long" }).format(date);
+  return `${y}.${m}.${d} • ${weekday}`;
+}
+
 /** Month label, e.g. "8-р сар". */
 export function monthLabel(month: number, locale: AppLocale = "mn"): string {
   if (locale === "mn") return MN_MONTHS[month - 1] ?? "—";

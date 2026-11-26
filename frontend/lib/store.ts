@@ -14,7 +14,6 @@ type DashboardState = {
   playing: boolean;
   leftOpen: boolean;
   /** Mobile sheets. */
-  mobileLayersOpen: boolean;
   mobileAnalysisOpen: boolean;
   searchOpen: boolean;
   /** Ask the map to fit a bbox; the nonce makes repeated requests distinct. */
@@ -28,7 +27,6 @@ type DashboardState = {
   stepYear: () => void;
   setPlaying: (playing: boolean) => void;
   toggleLeft: () => void;
-  setMobileLayersOpen: (open: boolean) => void;
   setMobileAnalysisOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   requestFit: (bbox: [number, number, number, number]) => void;
@@ -40,7 +38,6 @@ export const useDashboard = create<DashboardState>((set) => ({
   year: YEAR_RANGE.max,
   playing: false,
   leftOpen: true,
-  mobileLayersOpen: false,
   mobileAnalysisOpen: false,
   searchOpen: false,
   fit: null,
@@ -63,7 +60,6 @@ export const useDashboard = create<DashboardState>((set) => ({
     set((s) => ({ year: s.year >= YEAR_RANGE.max ? YEAR_RANGE.min : s.year + 1 })),
   setPlaying: (playing) => set({ playing }),
   toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
-  setMobileLayersOpen: (open) => set({ mobileLayersOpen: open }),
   setMobileAnalysisOpen: (open) => set({ mobileAnalysisOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),
   requestFit: (bbox) => set((s) => ({ fit: { bbox, nonce: (s.fit?.nonce ?? 0) + 1 } })),

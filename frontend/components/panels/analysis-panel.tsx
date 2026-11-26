@@ -201,7 +201,7 @@ export function AnalysisPanel() {
     <aside
       id="analysis"
       aria-label={t("analysis.title")}
-      className="bg-background relative z-10 hidden w-[384px] shrink-0 flex-col border-l lg:flex"
+      className="bg-card relative z-10 hidden w-[384px] shrink-0 flex-col overflow-hidden rounded-3xl border shadow-sm lg:flex"
     >
       <div className="bg-card flex h-11 items-center border-b px-4">
         <h2 className="text-sm font-semibold">{t("analysis.title")}</h2>

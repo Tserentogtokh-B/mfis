@@ -1,11 +1,10 @@
 "use client";
 
-import { Clock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { LegendSwatch } from "@/components/panels/legend";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MapLayer } from "@/lib/api";
@@ -40,7 +39,7 @@ export const BASE_LAYERS = [
 export const FIRES_SLUG = "active-fires";
 
 /** FIRMS detections for the selected year, with method note and attribution. */
-function FiresDetail() {
+export function FiresDetail() {
   const t = useTranslations();
   const locale = useAppLocale();
   const year = useDashboard((s) => s.year);
@@ -152,7 +151,7 @@ function ClassLegendDetail({
 }
 
 /** Legend, time filter and attribution for a switched-on layer (§4.3, §6.4). */
-function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[] }) {
+export function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[] }) {
   const t = useTranslations();
   const locale = useAppLocale();
   const year = useDashboard((s) => s.year);
@@ -251,8 +250,17 @@ function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[]
   );
 }
 
-/** Body of the layer panel, shared by the desktop sidebar and the mobile sheet. */
-export function LayerPanelContent() {
+/**
+ * Body of the layer panel: the header's layers menu (``details=false``, legends then live in
+ * the map's legend dock) and the mobile sheet (``details=true``).
+ */
+export function LayerPanelContent({
+  details = true,
+  className,
+}: {
+  details?: boolean;
+  className?: string;
+}) {
   const t = useTranslations();
   const showBoundaries = useDashboard((s) => s.showBoundaries);
   const setShowBoundaries = useDashboard((s) => s.setShowBoundaries);
@@ -265,7 +273,7 @@ export function LayerPanelContent() {
   const available = groupBySlug(layers.data ?? []);
 
   return (
-    <div className="flex flex-col gap-5 p-3">
+    <div className={cn("flex flex-col gap-5 p-3", className)}>
       <section aria-labelledby="ctx-layers" className="flex flex-col gap-1">
         <h3 id="ctx-layers" className="text-muted-foreground px-1 pb-1 text-[11px] font-semibold tracking-wide uppercase">
           {t("layers.context")}
@@ -381,6 +389,7 @@ export function LayerPanelContent() {
                       <Switch checked={on} onCheckedChange={() => toggleLayer(spec.slug)} aria-label={name} />
                     </label>
                     {on &&
+                      details &&
                       (isFires ? (
                         <FiresDetail />
                       ) : (
@@ -394,63 +403,5 @@ export function LayerPanelContent() {
         );
       })}
     </div>
-  );
-}
-
-/** Collapsible left sidebar (CLAUDE.md §6.1). */
-export function LayerPanel() {
-  const t = useTranslations();
-  const open = useDashboard((s) => s.leftOpen);
-  const toggle = useDashboard((s) => s.toggleLeft);
-
-  return (
-    <aside
-      aria-label={t("layers.title")}
-      className={cn(
-        "bg-sidebar relative z-10 hidden shrink-0 flex-col border-r transition-[width] duration-200 lg:flex",
-        open ? "w-72" : "w-14",
-      )}
-    >
-      <div className={cn("flex h-11 items-center border-b px-2", open ? "justify-between" : "justify-center")}>
-        {open && <h2 className="px-1 text-sm font-semibold">{t("layers.title")}</h2>}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={toggle}
-              aria-expanded={open}
-              aria-label={open ? t("layers.collapse") : t("layers.expand")}
-            >
-              {open ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right">{open ? t("layers.collapse") : t("layers.expand")}</TooltipContent>
-        </Tooltip>
-      </div>
-      {open ? (
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <LayerPanelContent />
-        </div>
-      ) : (
-        <nav className="flex flex-col items-center gap-2 py-3" aria-label={t("layers.title")}>
-          {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((m) => (
-            <Tooltip key={m.id}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={toggle}
-                  className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-3"
-                  aria-label={t(`modules.${m.id}.name`)}
-                >
-                  <ModuleNumber id={m.id} className="h-7 min-w-8" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{t(`modules.${m.id}.name`)}</TooltipContent>
-            </Tooltip>
-          ))}
-        </nav>
-      )}
-    </aside>
   );
 }

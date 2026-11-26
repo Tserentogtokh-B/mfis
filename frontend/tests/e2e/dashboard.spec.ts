@@ -1,4 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Switch a layer on from the header's layers menu, then close the menu. */
+async function toggleLayer(page: Page, name: string) {
+  await page.getByRole("button", { name: /Давхаргууд/ }).click();
+  await page.getByRole("switch", { name }).click();
+  await page.keyboard.press("Escape");
+}
 
 test.describe("dashboard", () => {
   test("defaults to Mongolian and shows the pilot AOI with its area", async ({ page }) => {
@@ -17,7 +24,9 @@ test.describe("dashboard", () => {
     await page.goto("/mn");
     const card = page.getByRole("region", { name: "Энэ бүсэд хэдэн га ой байна вэ?" });
     await expect(card).toBeVisible();
-    await expect(card.getByText("Тооцоолоогүй")).toBeVisible();
+    // Empty CI database: "not computed"; a local stack with phase-2 results: "ready". Either
+    // way no area number is shown before the reference sample is labelled (§7.8).
+    await expect(card.getByText(/Тооцоолоогүй|Бэлэн/)).toBeVisible();
     await expect(card.getByText("Тоон үр дүн хараахан гараагүй")).toBeVisible();
   });
 
@@ -57,7 +66,7 @@ test("loss-year layer follows the timeline (when registered)", async ({ page, re
   const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string }[];
   test.skip(!layers.some((l) => l.slug === "loss-year"), "Hansen layer not built in this environment");
   await page.goto("/mn");
-  await page.getByRole("switch", { name: "Ой хорогдсон он" }).click();
+  await toggleLayer(page, "Ой хорогдсон он");
   await expect(page.getByText("2025 он хүртэлх хорогдол")).toBeVisible();
   const slider = page.getByRole("slider");
   await slider.focus();
@@ -71,7 +80,7 @@ test("NDVI shows only the selected year and says when a year has no data", async
   const years = layers.filter((l) => l.slug === "ndvi-summer").map((l) => l.year);
   test.skip(!years.includes(2025), "NDVI layers not built in this environment");
   await page.goto("/mn");
-  await page.getByRole("switch", { name: "NDVI (зуны композит)" }).click();
+  await toggleLayer(page, "NDVI (зуны композит)");
   await expect(page.getByText("2025 оны зуны композит (6/16–8/31)")).toBeVisible();
   await page.getByRole("slider").focus();
   await page.keyboard.press("Home");
@@ -83,7 +92,7 @@ test("active fires list the selected year's detections (when loaded)", async ({ 
   const summary = (await (await request.get(`${api}/fires/summary`)).json()) as { total: number };
   test.skip(summary.total === 0, "FIRMS detections not loaded in this environment");
   await page.goto("/mn");
-  await page.getByRole("switch", { name: "Идэвхтэй гал (FIRMS)" }).click();
+  await toggleLayer(page, "Идэвхтэй гал (FIRMS)");
   await expect(page.getByText(/2025 он: .* илрэл|2025 онд илрэл бүртгэгдээгүй/)).toBeVisible();
   await expect(page.getByText(/NASA FIRMS \(LANCE \/ EOSDIS\)/).first()).toBeVisible();
 });

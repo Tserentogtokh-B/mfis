@@ -54,86 +54,99 @@
 }
 
 /* ------------------------------------------------------------------
- * MFIS design tokens (CLAUDE.md §6.2). Calm zinc UI; colour is reserved
- * for data. Data palettes live in lib/palettes.ts.
+ * MFIS design tokens. Mint-green surfaces and a navy floating header, after
+ * the Тэрбум мод movement's site (user request 2026-11-27); colour inside the
+ * map is reserved for data (palettes in lib/palettes.ts). Text pairs meet
+ * WCAG 2.2 AA (≥ 4.5:1).
  * ------------------------------------------------------------------ */
 :root {
-  --background: #f4f4f5;
-  --foreground: #18181b;
+  --background: oklch(98.5% 0.008 152);
+  --foreground: oklch(22% 0.045 158);
   --card: #ffffff;
-  --card-foreground: #18181b;
+  --card-foreground: oklch(22% 0.045 158);
   --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --primary: #166534;
-  --primary-foreground: #f0fdf4;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #27272a;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
+  --popover-foreground: oklch(22% 0.045 158);
+  --primary: oklch(45% 0.14 152);
+  --primary-foreground: #ffffff;
+  --secondary: oklch(94% 0.025 152);
+  --secondary-foreground: oklch(28% 0.05 158);
+  --muted: oklch(95.5% 0.018 152);
+  --muted-foreground: oklch(43% 0.03 160);
+  --accent: oklch(93% 0.04 152);
+  --accent-foreground: oklch(22% 0.045 158);
   --destructive: #b91c1c;
   --warning: #b45309;
   --warning-foreground: #fffbeb;
-  --brand: #166534;
-  --brand-soft: #dcfce7;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
-  --ring: #166534;
-  --chart-1: #166534;
+  --brand: oklch(45% 0.14 152);
+  --brand-soft: oklch(93% 0.05 152);
+  --border: oklch(90% 0.022 152);
+  --input: oklch(86% 0.025 152);
+  --ring: oklch(52% 0.16 152);
+  --chart-1: oklch(45% 0.14 152);
   --chart-2: #0072b2;
   --chart-3: #e69f00;
   --chart-4: #cc79a7;
   --chart-5: #71717a;
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #18181b;
-  --sidebar-primary: #166534;
-  --sidebar-primary-foreground: #f0fdf4;
-  --sidebar-accent: #f4f4f5;
-  --sidebar-accent-foreground: #18181b;
-  --sidebar-border: #e4e4e7;
-  --sidebar-ring: #166534;
-  --map-surface: #e8eae6;
+  --sidebar-foreground: oklch(22% 0.045 158);
+  --sidebar-primary: oklch(45% 0.14 152);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(95% 0.025 152);
+  --sidebar-accent-foreground: oklch(22% 0.045 158);
+  --sidebar-border: oklch(90% 0.022 152);
+  --sidebar-ring: oklch(52% 0.16 152);
+  --map-surface: oklch(94% 0.015 152);
+  /* Floating navigation pill */
+  --nav-from: #0b1428;
+  --nav-to: #23344f;
+  --nav-foreground: #ecf3ff;
+  --nav-muted: rgb(236 243 255 / 80%);
+  --nav-hover: rgb(236 243 255 / 10%);
+  --nav-border: rgb(236 243 255 / 18%);
+  --grid-line: oklch(90% 0.025 152 / 70%);
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #18181b;
-  --card-foreground: #fafafa;
-  --popover: #18181b;
-  --popover-foreground: #fafafa;
-  --primary: #166534;
-  --primary-foreground: #f0fdf4;
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
-  --accent: #27272a;
-  --accent-foreground: #fafafa;
+  --background: oklch(17% 0.03 255);
+  --foreground: oklch(95% 0.01 250);
+  --card: oklch(21% 0.035 255);
+  --card-foreground: oklch(95% 0.01 250);
+  --popover: oklch(21% 0.035 255);
+  --popover-foreground: oklch(95% 0.01 250);
+  --primary: oklch(74% 0.15 152);
+  --primary-foreground: oklch(20% 0.05 158);
+  --secondary: oklch(26% 0.035 255);
+  --secondary-foreground: oklch(95% 0.01 250);
+  --muted: oklch(25% 0.035 255);
+  --muted-foreground: oklch(76% 0.03 250);
+  --accent: oklch(27% 0.04 255);
+  --accent-foreground: oklch(95% 0.01 250);
   --destructive: #f87171;
   --warning: #fbbf24;
   --warning-foreground: #1c1917;
-  --brand: #4ade80;
-  --brand-soft: #14532d;
+  --brand: oklch(76% 0.15 152);
+  --brand-soft: oklch(30% 0.06 152);
   --border: rgb(255 255 255 / 10%);
   --input: rgb(255 255 255 / 16%);
-  --ring: #4ade80;
-  --chart-1: #4ade80;
+  --ring: oklch(74% 0.15 152);
+  --chart-1: oklch(76% 0.15 152);
   --chart-2: #56b4e9;
   --chart-3: #e69f00;
   --chart-4: #cc79a7;
   --chart-5: #a1a1aa;
-  --sidebar: #18181b;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #4ade80;
-  --sidebar-primary-foreground: #052e16;
-  --sidebar-accent: #27272a;
-  --sidebar-accent-foreground: #fafafa;
+  --sidebar: oklch(21% 0.035 255);
+  --sidebar-foreground: oklch(95% 0.01 250);
+  --sidebar-primary: oklch(74% 0.15 152);
+  --sidebar-primary-foreground: oklch(20% 0.05 158);
+  --sidebar-accent: oklch(27% 0.04 255);
+  --sidebar-accent-foreground: oklch(95% 0.01 250);
   --sidebar-border: rgb(255 255 255 / 10%);
-  --sidebar-ring: #4ade80;
-  --map-surface: #1b1d1f;
+  --sidebar-ring: oklch(74% 0.15 152);
+  --map-surface: oklch(20% 0.03 255);
+  --nav-from: #070d1b;
+  --nav-to: #1a2740;
+  --grid-line: rgb(255 255 255 / 5%);
 }
 
 @layer base {
@@ -207,4 +220,26 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ------------------------------------------------------------- navigation */
+.nav-pill {
+  background-image:
+    linear-gradient(rgb(113 128 150 / 15%), rgb(113 128 150 / 15%)),
+    linear-gradient(110deg, var(--nav-from), var(--nav-to));
+  border: 1px solid var(--nav-border);
+  box-shadow:
+    0 8px 28px -16px rgb(6 78 59 / 35%),
+    inset 0 1px 0 rgb(236 243 255 / 4%);
+  color: var(--nav-foreground);
+}
+
+/* Soft mint backdrop with a faint survey grid (text pages). */
+.bg-survey {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 100% 0%, color-mix(in oklch, var(--brand-soft) 70%, transparent), transparent 70%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: auto, 90px 90px, 90px 90px;
 }

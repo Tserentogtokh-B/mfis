@@ -7,7 +7,8 @@
     "name": "MFIS",
     "tagline": "Mongolian Forest Intelligence System",
     "skipToMap": "Skip to map",
-    "skipToAnalysis": "Skip to analysis"
+    "skipToAnalysis": "Skip to analysis",
+    "short": "Forest information system"
   },
   "topbar": {
     "search": "Search aimag or sum…",
@@ -357,5 +358,17 @@
     "keys": "Keys: 1 forest, 0 non-forest, X unknown, ← → move",
     "blind": "Model prediction hidden",
     "open": "Label the reference sample"
+  },
+  "nav": {
+    "label": "Main menu",
+    "dashboard": "Dashboard",
+    "reference": "Reference sample",
+    "sources": "Sources",
+    "glossary": "Glossary",
+    "layers": "Layers",
+    "home": "Home",
+    "pilot": "Pilot area: Khentii",
+    "legends": "Legends of active layers",
+    "hide": "Turn layer off"
   }
 }

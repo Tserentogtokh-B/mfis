@@ -1,45 +1,47 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { BrandMark } from "@/components/brand";
 import { FooterLinks } from "@/components/layout/footer-links";
-import { Button } from "@/components/ui/button";
+import { SiteHeader, type NavKey } from "@/components/layout/site-header";
 import { Link } from "@/i18n/navigation";
 
-/** Simple scrolling shell for text pages (sources, glossary). */
+/** Scrolling shell for text pages (sources, glossary): site header, breadcrumb, content. */
 export function PageShell({
   title,
   intro,
+  nav,
   children,
 }: {
   title: string;
   intro: string;
+  nav: NavKey;
   children: ReactNode;
 }) {
   const t = useTranslations();
   return (
-    <div className="h-dvh overflow-y-auto">
-      <header className="bg-card sticky top-0 z-10 border-b">
-        <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4">
-          <Link href="/" className="flex items-center gap-2.5" aria-label={t("sourcesPage.back")}>
-            <BrandMark />
-            <span className="font-bold tracking-tight">{t("app.name")}</span>
+    <div className="bg-survey h-dvh overflow-y-auto">
+      <div className="sticky top-0 z-30">
+        <SiteHeader active={nav} />
+      </div>
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-8">
+        <nav aria-label={t("nav.label")} className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase">
+          <Link href="/" className="text-muted-foreground hover:text-foreground">
+            {t("nav.home")}
           </Link>
-          <div className="flex-1" />
-          <Button asChild variant="ghost" size="sm" className="gap-1.5">
-            <Link href="/">
-              <ArrowLeft aria-hidden />
-              {t("sourcesPage.back")}
-            </Link>
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">
+          <ChevronRight className="text-muted-foreground size-3.5" aria-hidden />
+          <span
+            aria-current="page"
+            className="border-brand/30 bg-brand-soft text-brand inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5"
+          >
+            <span className="bg-brand size-1.5 rounded-full" aria-hidden />
+            {t(`nav.${nav}`)}
+          </span>
+        </nav>
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           <p className="text-muted-foreground max-w-2xl text-[15px] leading-relaxed">{intro}</p>
         </div>
         {children}

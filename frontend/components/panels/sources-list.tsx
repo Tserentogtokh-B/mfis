@@ -15,7 +15,7 @@ export function SourcesList() {
   const errorMessage = useErrorMessage();
 
   return (
-    <PageShell title={t("title")} intro={t("intro")}>
+    <PageShell title={t("title")} intro={t("intro")} nav="sources">
       {sources.isPending && (
         <div className="grid gap-3" aria-busy="true">
           <span className="sr-only">{t("loading")}</span>

@@ -66,4 +66,3 @@ export function MarkdownLite({ source }: { source: string }) {
   flush();
   return <div className="flex flex-col gap-1.5 text-[13px]">{blocks}</div>;
 }
-

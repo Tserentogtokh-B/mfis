@@ -15,7 +15,7 @@ export function GlossaryList() {
   const errorMessage = useErrorMessage();
 
   return (
-    <PageShell title={t("title")} intro={t("intro")}>
+    <PageShell title={t("title")} intro={t("intro")} nav="glossary">
       {glossary.isPending && (
         <div className="grid gap-3 sm:grid-cols-2" aria-busy="true">
           <span className="sr-only">{t("loading")}</span>
