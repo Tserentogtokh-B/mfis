@@ -74,15 +74,17 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Start the full stack (one command)
-        run: docker compose up -d --build --wait
-      - name: Stack status
-        run: docker compose ps
+      # Install on the host first: the compose bind mount later creates frontend/node_modules
+      # as a root-owned mount point, which a later host `npm ci` cannot write to.
       - name: Install Playwright
         working-directory: frontend
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Start the full stack (one command)
+        run: docker compose up -d --build --wait
+      - name: Stack status
+        run: docker compose ps
       - name: Playwright
         working-directory: frontend
         run: npm run test:e2e
