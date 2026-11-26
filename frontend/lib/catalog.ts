@@ -10,6 +10,7 @@ import {
   FIRE_RISK,
   FIRMS_POINT,
   FOREST_MASK,
+  HEALTH_TREND,
   HEALTH_Z,
   SUITABILITY,
   TREE_SPECIES,
@@ -31,6 +32,7 @@ export type LayerSlug =
   | "fire-susceptibility"
   | "active-fires"
   | "health-z"
+  | "health-trend"
   | "suitability"
   | "biomass";
 
@@ -96,7 +98,14 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   },
   {
     id: "m04",
-    layers: [{ slug: "health-z", legend: { kind: "classes", colors: HEALTH_Z }, temporal: true }],
+    layers: [
+      { slug: "health-z", legend: { kind: "classes", colors: HEALTH_Z }, temporal: true },
+      {
+        slug: "health-trend",
+        legend: { kind: "classes", colors: HEALTH_TREND.map((c) => c.color) },
+        temporal: false,
+      },
+    ],
     datasets: ["sentinel2_l2a", "era5_land"],
   },
   {
@@ -131,6 +140,14 @@ export const CLASS_LEGENDS: Partial<
   },
   "burn-severity": {
     classes: DNBR_SEVERITY.map((c, i) => ({ value: i, color: c.color, labelKey: c.labelKey })),
+    opacity: 1,
+  },
+  "health-z": {
+    classes: HEALTH_Z.map((color, i) => ({ value: i + 1, color, labelKey: `health.bin${i + 1}` })),
+    opacity: 1,
+  },
+  "health-trend": {
+    classes: HEALTH_TREND.map((c) => ({ value: c.value, color: c.color, labelKey: c.labelKey })),
     opacity: 1,
   },
   "fire-susceptibility": {

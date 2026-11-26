@@ -96,3 +96,40 @@ def test_summary_carries_model_brief_and_measured_fires(api: APIClient) -> None:
     assert metric["key"] == "forest_fire_detections"
     assert metric["value"] == 2  # low confidence and non-forest detections excluded
     assert MetricSerializer(data=metric).is_valid()
+
+
+def test_health_metric_uses_zonal_stats(api: APIClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.analysis import summary
+    from apps.layers.models import Layer
+
+    aoi_id = _new_aoi(api)
+    Layer.objects.create(
+        module="m04",
+        slug="health-z",
+        title_mn="x",
+        year=2025,
+        date_end="2025-08-19",
+        cog_path="/data/cog/m04/health_z_2025.tif",
+        dataset_version="v",
+        source_attribution="x",
+        license="x",
+        palette="brbg",
+        legend_json={"baseline_years": [2019, 2023]},
+    )
+
+    def fake(
+        aoi: object, layer: object, bidx: int, *, categorical: bool = False
+    ) -> dict[str, object]:
+        if categorical:
+            return {"count": 100, "histogram": [[70, 20, 10], [1, 2, 3]]}
+        return {"count": 100, "mean": -45.0}
+
+    monkeypatch.setattr(summary, "zonal_stats", fake)
+    body = api.get(f"/api/v1/aoi/{aoi_id}/summary").json()
+    m04 = next(m for m in body["modules"] if m["module"] == "m04")
+    assert m04["status"] == "ready"
+    metric = m04["metrics"][0]
+    assert metric["key"] == "forest_ndvi_z"
+    assert metric["value"] == -0.45
+    assert "30%" in metric["explanation_mn"]
+    assert MetricSerializer(data=metric).is_valid()

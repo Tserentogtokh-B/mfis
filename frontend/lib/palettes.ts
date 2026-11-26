@@ -127,6 +127,13 @@ export function sampleRamp(stops: readonly string[], n: number): string[] {
  * TiTiler discrete colormap ({value: [r, g, b, a]}) for integer classes `min..max`.
  * Values above `visibleMax` are fully transparent (used to filter loss years by the timeline).
  */
+/** NDVI trend classes (§7.5): BrBG ends for decline / increase, neutral grey for no trend. */
+export const HEALTH_TREND = [
+  { value: 1, color: "#8C510A", labelKey: "trend.decline" },
+  { value: 2, color: "#BDBDBD", labelKey: "trend.none" },
+  { value: 3, color: "#01665E", labelKey: "trend.increase" },
+] as const;
+
 /** Outline of a reference-sample square on imagery (high contrast on forest and steppe). */
 export const REFERENCE_SQUARE = { line: "#FDE047", halo: "#111827" } as const;
 

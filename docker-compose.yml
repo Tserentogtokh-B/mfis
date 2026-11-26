@@ -16,6 +16,7 @@ x-backend-env: &backend-env
   CELERY_BROKER_URL: redis://valkey:6379/0
   MFIS_GIT_COMMIT: ${MFIS_GIT_COMMIT:-dev}
   THROTTLE_ANON: ${THROTTLE_ANON:-300/minute}
+  TITILER_INTERNAL_URL: http://titiler:8000
 
 services:
   postgis:

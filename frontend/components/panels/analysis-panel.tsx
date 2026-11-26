@@ -172,11 +172,15 @@ export function AnalysisPanelContent() {
 
   const data = summary.data;
   const byId = new Map(data.modules.map((m) => [m.module, m]));
-  const mvp = (["m01", "m02", "m03"] as const)
+  // MVP modules always get a card; later-phase modules once they have results (m04 …).
+  const cards = (["m01", "m02", "m03", "m04"] as const)
     .map((id) => byId.get(id))
-    .filter((m): m is ModuleSummary & { module: "m01" | "m02" | "m03" } => m !== undefined);
+    .filter(
+      (m): m is ModuleSummary & { module: "m01" | "m02" | "m03" | "m04" } =>
+        m !== undefined && (m.mvp || m.status === "ready"),
+    );
   const later = LATER_MODULES.map((id) => byId.get(id)).filter(
-    (m): m is ModuleSummary => m !== undefined,
+    (m): m is ModuleSummary => m !== undefined && !cards.some((c) => c.module === m.module),
   );
   const report = byId.get("m07");
 
@@ -184,7 +188,7 @@ export function AnalysisPanelContent() {
     <div className="flex flex-col gap-4 pb-4">
       <AoiHeader summary={data} aoi={aoi.data} />
       <div className="flex flex-col gap-3 px-4">
-        {mvp.map((m) => (
+        {cards.map((m) => (
           <ModuleCard key={m.module} summary={m} />
         ))}
         {report && <ReportCard summary={report} />}

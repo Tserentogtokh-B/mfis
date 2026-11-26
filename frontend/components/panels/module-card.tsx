@@ -15,7 +15,7 @@ import { MODULE_CATALOG } from "@/lib/catalog";
 import { useDatasetLabel } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-type CardModule = "m01" | "m02" | "m03";
+type CardModule = "m01" | "m02" | "m03" | "m04";
 
 const STATUS_STYLE: Record<ModuleSummary["status"], string> = {
   ready: "border-transparent bg-brand-soft text-brand",

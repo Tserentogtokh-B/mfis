@@ -43,7 +43,7 @@ test.describe("dashboard", () => {
     await page.goto("/mn");
     await page.getByRole("button", { name: "Хэл солих" }).click();
     await expect(page).toHaveURL(/\/en$/);
-    await expect(page.getByText("Pilot area")).toBeVisible();
+    await expect(page.getByText("Pilot area", { exact: true })).toBeVisible();
   });
 
   test("sources page lists mandatory attributions", async ({ page }) => {

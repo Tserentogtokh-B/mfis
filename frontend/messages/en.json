@@ -60,11 +60,12 @@
       "burn-severity": "Burn severity (dNBR)",
       "fire-susceptibility": "Fire susceptibility",
       "active-fires": "Active fires (FIRMS)",
-      "health-z": "Health anomaly",
+      "health-z": "Health anomaly (NDVI z)",
       "suitability": "Reforestation suitability",
       "biomass": "Above-ground biomass",
       "ndvi-summer": "NDVI (summer composite)",
-      "disturbance-year": "Forest disturbance year (LandTrendr)"
+      "disturbance-year": "Forest disturbance year (LandTrendr)",
+      "health-trend": "NDVI trend (2019–2025)"
     },
     "on": "Show",
     "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
@@ -123,7 +124,24 @@
     "alsoHansen": "{share} of LandTrendr disturbance is also Hansen loss; the rest may be degradation (partial loss).",
     "forestShare": "forest {share}",
     "fireShare": "fires {share}",
-    "susceptibilityNote": "Relative classes: each holds ~20% of the pilot forest. “fires” — share of forest fires detected here in {from}–{to} ({n} cells) that fall in the class. See the module card for confidence and validation."
+    "susceptibilityNote": "Relative classes: each holds ~20% of the pilot forest. “fires” — share of forest fires detected here in {from}–{to} ({n} cells) that fall in the class. See the module card for confidence and validation.",
+    "health": {
+      "bin1": "Far below (z < −2.5)",
+      "bin2": "Below (−2.5 … −1.5)",
+      "bin3": "Slightly below (−1.5 … −0.5)",
+      "bin4": "Normal (−0.5 … 0.5)",
+      "bin5": "Slightly above (0.5 … 1.5)",
+      "bin6": "Above (1.5 … 2.5)",
+      "bin7": "Far above (z > 2.5)"
+    },
+    "healthYear": "Summer {year}, baseline {baseline}",
+    "healthNote": "z = how many standard deviations the year's NDVI departs from the baseline mean (mean of four 16-day windows, 60 m). Brown = stress: z ≤ −1 stress, z ≤ −2 severe (§7.5). Forest only (module 01).",
+    "trend": {
+      "decline": "Significant decline",
+      "none": "No significant trend",
+      "increase": "Significant increase"
+    },
+    "trendNote": "Theil–Sen slope of summer NDVI with a Mann–Kendall test (p < 0.05). Each pixel is tested separately, so ~5% appear “significant” by chance — look at clusters."
   },
   "modules": {
     "m01": {
@@ -143,7 +161,8 @@
     },
     "m04": {
       "name": "Forest health",
-      "question": "Is the forest under stress?"
+      "question": "Is the forest under stress?",
+      "pending": "Health anomaly and NDVI trend are on the map. No forest pixels were found in this area."
     },
     "m05": {
       "name": "Reforestation",
@@ -307,7 +326,8 @@
     }
   },
   "metricKeys": {
-    "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)"
+    "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)",
+    "forest_ndvi_z": "Summer forest NDVI anomaly (latest year)"
   },
   "reference": {
     "title": "Reference sample labelling — forest / non-forest",

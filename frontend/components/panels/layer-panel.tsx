@@ -130,6 +130,20 @@ function ClassLegendDetail({
       {layer.slug === "burn-severity" && (
         <p className="text-muted-foreground leading-snug">{t("legend.severityNote")}</p>
       )}
+      {layer.slug === "health-z" && layer.year !== null && (
+        <p className="font-medium">
+          {t("legend.healthYear", {
+            year: layer.year,
+            baseline: ((legend.baseline_years as number[] | undefined) ?? []).join("–"),
+          })}
+        </p>
+      )}
+      {layer.slug === "health-z" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.healthNote")}</p>
+      )}
+      {layer.slug === "health-trend" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.trendNote")}</p>
+      )}
       {layer.slug === "fire-susceptibility" && (
         <p className="text-muted-foreground leading-snug">
           {t("legend.susceptibilityNote", {

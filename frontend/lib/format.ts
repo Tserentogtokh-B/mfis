@@ -21,8 +21,26 @@ const MN_MONTHS = [
 ] as const;
 
 const UNIT_LABELS: Record<AppLocale, Record<string, string>> = {
-  mn: { ha: "га", km2: "км²", pct: "%", mg_ha: "Mg/га", t_co2e: "t CO₂e", t_c_ha: "t C/га", count: "илрэл" },
-  en: { ha: "ha", km2: "km²", pct: "%", mg_ha: "Mg/ha", t_co2e: "t CO₂e", t_c_ha: "t C/ha", count: "detections" },
+  mn: {
+    ha: "га",
+    km2: "км²",
+    pct: "%",
+    mg_ha: "Mg/га",
+    t_co2e: "t CO₂e",
+    t_c_ha: "t C/га",
+    count: "илрэл",
+    z: "σ",
+  },
+  en: {
+    ha: "ha",
+    km2: "km²",
+    pct: "%",
+    mg_ha: "Mg/ha",
+    t_co2e: "t CO₂e",
+    t_c_ha: "t C/ha",
+    count: "detections",
+    z: "σ",
+  },
 };
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -51,14 +69,18 @@ export function unitLabel(unit: string, locale: AppLocale = "mn"): string {
   return UNIT_LABELS[locale][unit] ?? unit;
 }
 
-/** Value + unit, e.g. "12,450 га". */
+/** Default decimals per unit (anomaly z-scores need two). */
+const UNIT_DIGITS: Record<string, number> = { z: 2 };
+
+/** Value + unit, e.g. "12,450 га" or "−0.44 σ". */
 export function formatQuantity(
   value: number,
   unit: string,
   locale: AppLocale = "mn",
-  digits = 0,
+  digits = UNIT_DIGITS[unit] ?? 0,
 ): string {
-  return `${formatNumber(value, locale, digits)} ${unitLabel(unit, locale)}`;
+  const sign = unit === "z" && value > 0 ? "+" : "";
+  return `${sign}${formatNumber(value, locale, digits)} ${unitLabel(unit, locale)}`;
 }
 
 /** Hectares with a km² equivalent for large areas, e.g. "1,243,840 га (12,438 км²)". */

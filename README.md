@@ -116,6 +116,9 @@ docker compose run --rm pipelines python -m pipelines.ingest.osm --region m03
 docker compose run --rm pipelines python -m pipelines.models.m03_region
 docker compose run --rm pipelines python -m pipelines.models.m03_train
 docker compose run --rm pipelines python -m pipelines.models.m03_predict
+# 04 эрүүл мэнд: NDVI/NDMI аномали (z), NDVI-ийн чиг хандлага
+docker compose run --rm pipelines python -m pipelines.layers.m04_health health
+docker compose run --rm pipelines python -m pipelines.layers.m04_health trend
 # API-д бүртгэх
 docker compose exec backend sh -c "python manage.py load_layers && python manage.py load_models"
 ```
@@ -147,7 +150,8 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
 | 1. Өгөгдлийн урсгал | ✔ Hansen, GLO-30, S2 NDVI 2017–2025 (2017–2018 Landsat-аар нөхсөн), 10 м бодит өнгө, FIRMS, ERA5-Land FWI — [төлөвлөгөө](docs/plans/phase1.md) |
 | 2. Модуль 01–03 | 01 ✔ (лавлах түүвэр тэмдэглэгдэхийг хүлээж байна), 02 ✔, 03 ◐ AUC 0.68 < 0.80, «Бага» итгэлтэй — [төлөв](docs/plans/phase2.md) |
-| 3. Нэгтгэл | — |
+| 3. Нэгтгэл | Лавлах түүвэр тэмдэглэх хуудас, шинэ дизайн (хөвөгч дээд цэс) |
+| 5. Өргөтгөл (эрт эхэлсэн) | 04 ✔ эрүүл мэндийн аномали + чиг хандлага; 05, 06 — дараагийнх |
 | 4. Баталгаажуулалт | — |
 
 ## Лиценз, эх сурвалж

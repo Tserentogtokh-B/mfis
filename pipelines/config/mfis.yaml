@@ -161,6 +161,24 @@ m03_risk:                       # §7.4
   target_auc: 0.80              # §8 acceptance on the temporal holdout
   map_year: 2026
 
+m04_health:                     # §7.5 (phase 5 module, built on user request 2026-11-27)
+  # z = (x - mu_w) / sigma_w per pixel p and 16-day window w (eq. 7.5). §7.5 asks for a
+  # 2017-2023 baseline; Sentinel-2 L2A over the pilot starts in 2019 (docs/plans/phase1.md),
+  # so the baseline is 2019-2023 (5 years) — documented in docs/methods.md 4.1.
+  baseline_years: [2019, 2023]
+  target_years: [2019, 2025]
+  window_days: 16
+  window_starts: ["06-16", "07-02", "07-18", "08-03"]   # peak growing season
+  min_baseline_obs: 3            # windows with fewer baseline years get no z
+  # 30 m costs ~1,240 EECU-s per 512 px chunk (~38 EECU-h for the AOI, profiled 2026-11-27);
+  # z is computed on a 60 m grid aligned with the 30 m grid (~4x cheaper) and repeated 2x2.
+  scale_m: 60
+  sigma_floor: 0.01              # NDVI/NDMI units; avoids huge z where variance ~ 0
+  classes: {stress: -1.0, severe: -2.0}   # §7.5: z >= -1 normal, -2 < z < -1 stress, z <= -2 severe
+  display_bins: [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]  # 7 BrBG classes for -3..+3 (§6.3)
+  trend_years: [2019, 2025]      # annual summer NDVI (S2 only; Landsat-filled years excluded)
+  trend_alpha: 0.05              # Mann-Kendall, exact null distribution for n years
+
 validation:                     # §8
   block_size_km: 10
   cv_folds: 5

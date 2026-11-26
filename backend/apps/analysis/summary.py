@@ -24,6 +24,7 @@ from apps.aoi.models import Aoi
 from apps.common.modules import MODULES
 from apps.fires.models import FireEvent
 from apps.layers.models import Layer
+from apps.layers.zonal import MAX_SIZE, class_shares, zonal_stats
 
 CONFIDENT_FIRES = ("n", "h")  # VIIRS nominal + high (§7.4)
 
@@ -96,7 +97,44 @@ def model_brief(module: str) -> dict[str, Any] | None:
     }
 
 
-MEASURED: dict[str, Any] = {"m03": forest_fire_metric}
+def forest_health_metric(aoi: Aoi) -> dict[str, Any] | None:
+    """Mean summer NDVI anomaly z on forest in the AOI for the latest year (module 04, §7.5)."""
+    layer = Layer.objects.filter(slug="health-z").order_by("-year").first()
+    if layer is None or layer.year is None:
+        return None
+    z_band = zonal_stats(aoi, layer, 2)
+    cls_band = zonal_stats(aoi, layer, 4, categorical=True)
+    if not z_band or not z_band.get("count") or z_band.get("mean") is None:
+        return None
+    shares = class_shares(cls_band) if cls_band else {}
+    stressed = shares.get(2, 0.0) + shares.get(3, 0.0)
+    baseline = "–".join(str(y) for y in layer.legend_json.get("baseline_years", []))
+    return {
+        "key": "forest_ndvi_z",
+        "value": round(float(z_band["mean"]) / 100.0, 2),
+        "unit": "z",
+        "ci95": None,
+        "confidence": "medium",
+        "as_of": (layer.date_end or timezone.now().date()).isoformat(),
+        "method": (
+            f"S2 NDVI z per 16-day window vs {baseline} (60 m), mean over the module 01 forest"
+            f" mask; TiTiler statistics at ≤{MAX_SIZE} px"
+        ),
+        "sources": ["sentinel2_l2a", "cloud_score_plus"],
+        "explanation_mn": (
+            f"{layer.year} оны зун ойн NDVI {baseline} оны дунджаас стандарт хазайлтаар"
+            f" {float(z_band['mean']) / 100.0:+.2f}; ойн {stressed:.0%} нь стресстэй (z < −1),"
+            f" {shares.get(3, 0.0):.0%} нь хүнд (z ≤ −2)."
+        ),
+        "explanation_en": (
+            f"Summer {layer.year} forest NDVI was {float(z_band['mean']) / 100.0:+.2f} standard"
+            f" deviations from {baseline}; {stressed:.0%} of the forest is stressed (z < −1),"
+            f" {shares.get(3, 0.0):.0%} severely (z ≤ −2)."
+        ),
+    }
+
+
+MEASURED: dict[str, Any] = {"m03": forest_fire_metric, "m04": forest_health_metric}
 
 
 def build_summary(aoi: Aoi) -> dict[str, Any]:
@@ -106,7 +144,7 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
     for done_run in done.order_by("finished_at"):
         latest[done_run.module] = done_run
     layer_slugs: dict[str, list[str]] = {}
-    for module, slug in Layer.objects.values_list("module", "slug").distinct():
+    for module, slug in Layer.objects.order_by().values_list("module", "slug").distinct():
         layer_slugs.setdefault(module, []).append(slug)
 
     modules = []
@@ -122,9 +160,8 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
             metric = measured(aoi) if measured else None
             metrics = [metric] if metric else []
             ready = bool(metrics) or model is not None or info.id.value in layer_slugs
-            module_status = (
-                "ready" if ready and info.mvp else ("not_computed" if info.mvp else "planned")
-            )
+            idle = "not_computed" if info.mvp else "planned"
+            module_status = "ready" if ready else idle
             as_of = None
         modules.append(
             {

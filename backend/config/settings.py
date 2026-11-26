@@ -168,6 +168,8 @@ MFIS_VERSION = env("MFIS_VERSION", "0.1.0")
 MFIS_GIT_COMMIT = env("MFIS_GIT_COMMIT", "dev")
 MFIS_DATA_DIR = Path(env("MFIS_DATA_DIR", str(REPO_DIR / "data")))
 MFIS_CONFIG_DIR = Path(env("MFIS_CONFIG_DIR", str(REPO_DIR / "pipelines" / "config")))
+# TiTiler as seen from the backend container (zonal statistics, apps/layers/zonal.py).
+MFIS_TITILER_INTERNAL_URL = env("TITILER_INTERNAL_URL", "http://localhost:8101").rstrip("/")
 
 with (MFIS_CONFIG_DIR / "mfis.yaml").open(encoding="utf-8") as _fh:
     MFIS_CONFIG: dict[str, Any] = yaml.safe_load(_fh)
