@@ -80,6 +80,7 @@ def download(
     cache_root: Path | None = None,
     encode: Callable[[np.ndarray], np.ndarray] | None = None,
     out_fill: float | None = None,
+    out_bands: int | None = None,
 ) -> np.ndarray:
     """Download ``bands`` of ``image`` on ``grid`` as ``(bands, height, width)``.
 
@@ -88,14 +89,16 @@ def download(
     ``encode`` (optional) converts each float chunk to the final ``dtype`` as it arrives, so
     large grids never hold a full float32 copy in memory (the 10 m RGB grid is ~2.9 GB as
     float32 but ~0.7 GB as uint8). ``out_fill`` is the initial value of the output array
-    (default ``nodata``).
+    (default ``nodata``). ``out_bands`` is the band count ``encode`` returns (default: one
+    per downloaded band), e.g. 1 when ``encode`` turns 43 features into a probability.
     """
     image = image.select(bands).unmask(nodata, sameFootprint=False).toFloat()
     key = cache_key(image, grid, bands)
     cache = (cache_root or reference_dir() / "gee_cache") / key
     cache.mkdir(parents=True, exist_ok=True)
     fill = nodata if out_fill is None else out_fill
-    out = np.full((len(bands), grid.height, grid.width), fill, dtype=dtype)
+    n_out = out_bands if out_bands is not None else len(bands)
+    out = np.full((n_out, grid.height, grid.width), fill, dtype=dtype)
     windows = list(chunk_windows(grid, chunk_px))
 
     def fetch(window: tuple[int, int, int, int]) -> tuple[tuple[int, int, int, int], np.ndarray]:

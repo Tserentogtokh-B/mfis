@@ -17,6 +17,11 @@ dependencies = [
   "earthengine-api>=1.7.53",
   "xarray>=2026.9.0",
   "xclim>=1.0.1",
+  "scikit-learn>=1.9.1",
+  "scipy>=1.18.1",
+  "joblib>=1.6.0",
+  "xgboost>=3.4.1",
+  "shap>=0.54.1",
 ]
 
 [dependency-groups]
@@ -42,5 +47,5 @@ warn_return_any = false
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["geopandas.*", "rasterio.*", "shapely.*", "pyproj.*", "pyogrio.*", "pandas.*", "rio_cogeo.*", "xclim.*", "xarray.*"]
+module = ["geopandas.*", "rasterio.*", "shapely.*", "pyproj.*", "pyogrio.*", "pandas.*", "rio_cogeo.*", "xclim.*", "xarray.*", "sklearn.*", "xgboost.*", "shap.*", "joblib.*", "scipy.*"]
 ignore_missing_imports = true
