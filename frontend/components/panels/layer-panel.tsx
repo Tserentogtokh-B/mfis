@@ -1,0 +1,160 @@
+"use client";
+
+import { Clock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { LegendSwatch } from "@/components/panels/legend";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { MODULE_CATALOG } from "@/lib/catalog";
+import { AOI_STYLE } from "@/lib/palettes";
+import { useDashboard } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+function ModuleNumber({ id, className }: { id: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "bg-muted text-muted-foreground inline-flex h-5 min-w-7 items-center justify-center rounded-md px-1 text-[11px] font-semibold tabular-nums",
+        className,
+      )}
+    >
+      {id.slice(1)}
+    </span>
+  );
+}
+
+/** Body of the layer panel, shared by the desktop sidebar and the mobile sheet. */
+export function LayerPanelContent() {
+  const t = useTranslations();
+  const showBoundaries = useDashboard((s) => s.showBoundaries);
+  const setShowBoundaries = useDashboard((s) => s.setShowBoundaries);
+
+  return (
+    <div className="flex flex-col gap-5 p-3">
+      <section aria-labelledby="ctx-layers" className="flex flex-col gap-1">
+        <h3 id="ctx-layers" className="text-muted-foreground px-1 pb-1 text-[11px] font-semibold tracking-wide uppercase">
+          {t("layers.context")}
+        </h3>
+        <div className="flex items-center gap-3 rounded-lg px-1 py-1.5">
+          <span
+            aria-hidden
+            className="h-2.5 w-12 rounded-[3px] border-2"
+            style={{ borderColor: AOI_STYLE.line, background: `${AOI_STYLE.line}12` }}
+          />
+          <span className="flex-1">{t("layers.aoi")}</span>
+          <Switch checked disabled aria-label={t("layers.aoi")} />
+        </div>
+        <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
+          <span
+            aria-hidden
+            className="h-0 w-12 border-t border-dashed border-zinc-500 dark:border-zinc-400"
+          />
+          <span className="flex-1">{t("layers.boundaries")}</span>
+          <Switch
+            checked={showBoundaries}
+            onCheckedChange={setShowBoundaries}
+            aria-label={t("layers.boundaries")}
+          />
+        </label>
+      </section>
+
+      {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => (
+        <section key={module.id} aria-labelledby={`mod-${module.id}`} className="flex flex-col gap-1">
+          <h3 id={`mod-${module.id}`} className="flex items-center gap-2 px-1 pb-1 text-[13px] font-semibold">
+            <ModuleNumber id={module.id} />
+            <span className="min-w-0 flex-1 truncate">{t(`modules.${module.id}.name`)}</span>
+            <Badge variant="outline" className="text-muted-foreground h-5 px-1.5 text-[10px] font-medium">
+              {t("layers.notReady")}
+            </Badge>
+          </h3>
+          <ul className="flex flex-col gap-0.5">
+            {module.layers.map((layer) => (
+              <li key={layer.slug}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="text-foreground/75 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3" tabIndex={0}>
+                      <LegendSwatch spec={layer.legend} />
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <span className="truncate">{t(`layers.items.${layer.slug}`)}</span>
+                        {layer.temporal && (
+                          <Clock
+                            className="text-muted-foreground size-3 shrink-0"
+                            aria-label={t("layers.temporal")}
+                          />
+                        )}
+                      </span>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" className="max-w-56">
+                    {t("layers.notReadyHint")}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Collapsible left sidebar (CLAUDE.md §6.1). */
+export function LayerPanel() {
+  const t = useTranslations();
+  const open = useDashboard((s) => s.leftOpen);
+  const toggle = useDashboard((s) => s.toggleLeft);
+
+  return (
+    <aside
+      aria-label={t("layers.title")}
+      className={cn(
+        "bg-sidebar relative z-10 hidden shrink-0 flex-col border-r transition-[width] duration-200 lg:flex",
+        open ? "w-72" : "w-14",
+      )}
+    >
+      <div className={cn("flex h-11 items-center border-b px-2", open ? "justify-between" : "justify-center")}>
+        {open && <h2 className="px-1 text-sm font-semibold">{t("layers.title")}</h2>}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggle}
+              aria-expanded={open}
+              aria-label={open ? t("layers.collapse") : t("layers.expand")}
+            >
+              {open ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{open ? t("layers.collapse") : t("layers.expand")}</TooltipContent>
+        </Tooltip>
+      </div>
+      {open ? (
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <LayerPanelContent />
+        </div>
+      ) : (
+        <nav className="flex flex-col items-center gap-2 py-3" aria-label={t("layers.title")}>
+          {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((m) => (
+            <Tooltip key={m.id}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={toggle}
+                  className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-3"
+                  aria-label={t(`modules.${m.id}.name`)}
+                >
+                  <ModuleNumber id={m.id} className="h-7 min-w-8" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">{t(`modules.${m.id}.name`)}</TooltipContent>
+            </Tooltip>
+          ))}
+        </nav>
+      )}
+    </aside>
+  );
+}

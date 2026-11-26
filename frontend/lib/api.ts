@@ -1,0 +1,191 @@
+/**
+ * Typed client for the MFIS REST API (CLAUDE.md §10). Responses are validated with zod so a
+ * contract drift fails loudly instead of rendering wrong numbers.
+ */
+import { z } from "zod";
+
+import { API_URL } from "./config";
+
+// ------------------------------------------------------------------ schemas
+
+export const MetricSchema = z.object({
+  key: z.string(),
+  value: z.number(),
+  unit: z.string(),
+  ci95: z.tuple([z.number(), z.number()]).nullable(),
+  confidence: z.enum(["high", "medium", "low"]),
+  as_of: z.string(),
+  method: z.string(),
+  sources: z.array(z.string()).min(1),
+  explanation_mn: z.string().optional(),
+  explanation_en: z.string().optional(),
+});
+export type Metric = z.infer<typeof MetricSchema>;
+
+const Position = z.array(z.number());
+const MultiPolygonSchema = z.object({
+  type: z.literal("MultiPolygon"),
+  coordinates: z.array(z.array(z.array(Position))),
+});
+
+const PilotSumSchema = z.object({
+  code: z.string(),
+  name_mn: z.string(),
+  name_en: z.string(),
+  area_km2: z.number(),
+  forest_fraction: z.number(),
+});
+
+export const AoiFeatureSchema = z.object({
+  type: z.literal("Feature"),
+  id: z.number(),
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  geometry: MultiPolygonSchema,
+  properties: z.object({
+    key: z.string().nullable(),
+    name_mn: z.string(),
+    source: z.enum(["admin", "drawn", "upload"]),
+    is_pilot: z.boolean(),
+    admin_unit: z.number().nullable(),
+    area_ha: z.number(),
+    properties: z
+      .object({ sums: z.array(PilotSumSchema).optional(), sources: z.array(z.string()).optional() })
+      .passthrough(),
+    created_at: z.string(),
+  }),
+});
+export type AoiFeature = z.infer<typeof AoiFeatureSchema>;
+
+export const AoiCollectionSchema = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(AoiFeatureSchema),
+});
+
+export const ModuleIdSchema = z.enum(["m01", "m02", "m03", "m04", "m05", "m06", "m07"]);
+export type ModuleId = z.infer<typeof ModuleIdSchema>;
+
+export const ModuleSummarySchema = z.object({
+  module: ModuleIdSchema,
+  slug: z.string(),
+  mvp: z.boolean(),
+  phase: z.number(),
+  status: z.enum(["not_computed", "planned", "ready", "running", "failed"]),
+  computed_at: z.string().nullable(),
+  metrics: z.array(MetricSchema),
+  layers: z.array(z.string()),
+});
+export type ModuleSummary = z.infer<typeof ModuleSummarySchema>;
+
+export const SummarySchema = z.object({
+  aoi: z.object({
+    id: z.number(),
+    name_mn: z.string(),
+    is_pilot: z.boolean(),
+    area: MetricSchema,
+  }),
+  modules: z.array(ModuleSummarySchema),
+  generated_at: z.string(),
+  system_version: z.string(),
+});
+export type Summary = z.infer<typeof SummarySchema>;
+
+export const AdminUnitSchema = z.object({
+  id: z.number(),
+  code: z.string(),
+  name_mn: z.string(),
+  name_en: z.string(),
+  level: z.enum(["country", "aimag", "sum", "forest_unit"]),
+  parent_name_mn: z.string().nullable(),
+  area_ha: z.number().nullable(),
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+});
+export type AdminUnit = z.infer<typeof AdminUnitSchema>;
+
+export const SourceSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  provider: z.string().nullable(),
+  license: z.string().nullable(),
+  attribution: z.string().nullable(),
+  modules: z.array(z.string()),
+  verified: z.boolean(),
+});
+export type Source = z.infer<typeof SourceSchema>;
+
+export const GlossaryTermSchema = z.object({
+  key: z.string(),
+  term_mn: z.string(),
+  term_en: z.string(),
+  definition_mn: z.string(),
+  definition_en: z.string(),
+  range_mn: z.string(),
+  range_en: z.string(),
+  high_means_mn: z.string(),
+  high_means_en: z.string(),
+  unit: z.string().nullable(),
+});
+export type GlossaryTerm = z.infer<typeof GlossaryTermSchema>;
+
+export const ApiErrorSchema = z.object({
+  code: z.string(),
+  detail: z.unknown(),
+  params: z.record(z.string(), z.unknown()).default({}),
+});
+
+// ------------------------------------------------------------------ client
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly params: Record<string, unknown> = {},
+  ) {
+    super(`API ${status}: ${code}`);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init?: RequestInit & { signal?: AbortSignal },
+): Promise<T> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError(0, "network_error");
+  }
+  const body: unknown = await resp.json().catch(() => null);
+  if (!resp.ok) {
+    const parsed = ApiErrorSchema.safeParse(body);
+    throw parsed.success
+      ? new ApiError(resp.status, parsed.data.code, parsed.data.params)
+      : new ApiError(resp.status, resp.status === 404 ? "not_found" : "server_error");
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new ApiError(resp.status, "contract_mismatch");
+  return parsed.data;
+}
+
+export const api = {
+  aois: (signal?: AbortSignal) => request("/aoi", AoiCollectionSchema, { signal }),
+  aoi: (id: number, signal?: AbortSignal) => request(`/aoi/${id}`, AoiFeatureSchema, { signal }),
+  summary: (id: number, signal?: AbortSignal) =>
+    request(`/aoi/${id}/summary`, SummarySchema, { signal }),
+  searchAdminUnits: (q: string, signal?: AbortSignal) =>
+    request(`/admin-units?q=${encodeURIComponent(q)}`, z.array(AdminUnitSchema), { signal }),
+  createAoiFromAdminUnit: (adminUnitId: number) =>
+    request("/aoi", AoiFeatureSchema, {
+      method: "POST",
+      body: JSON.stringify({ admin_unit: adminUnitId }),
+    }),
+  sources: (signal?: AbortSignal) =>
+    request("/sources", z.object({ sources: z.array(SourceSchema) }), { signal }),
+  glossary: (signal?: AbortSignal) =>
+    request("/glossary", z.object({ terms: z.array(GlossaryTermSchema) }), { signal }),
+};

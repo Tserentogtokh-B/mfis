@@ -1,0 +1,54 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import { Badge } from "@/components/ui/badge";
+import type { Metric } from "@/lib/api";
+import { formatDate, formatInterval, formatQuantity } from "@/lib/format";
+import { useAppLocale } from "@/lib/use-app-locale";
+import { cn } from "@/lib/utils";
+
+const CONFIDENCE_STYLE: Record<Metric["confidence"], string> = {
+  high: "border-transparent bg-brand-soft text-brand",
+  medium: "border-transparent bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  low: "hatch-low-confidence border-border text-foreground",
+};
+
+/**
+ * A number with its unit, 95 % interval, confidence, date and sources — the
+ * "Тоо бүр толиотой" rule (CLAUDE.md §9.1, §13.6). Never renders a bare number.
+ */
+export function MetricValue({ metric, size = "lg" }: { metric: Metric; size?: "lg" | "md" }) {
+  const t = useTranslations();
+  const locale = useAppLocale();
+  const explanation = locale === "mn" ? metric.explanation_mn : metric.explanation_en;
+
+  return (
+    <div className="flex flex-col gap-2" data-metric={metric.key}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span
+          className={cn(
+            "font-semibold tracking-tight tabular-nums",
+            size === "lg" ? "text-[28px] leading-8" : "text-xl",
+          )}
+        >
+          {formatQuantity(metric.value, metric.unit, locale)}
+        </span>
+        {metric.ci95 && (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("analysis.ci")}: {formatInterval(metric.ci95, locale)}
+          </span>
+        )}
+      </div>
+      {explanation && <p className="text-[14px] leading-snug">{explanation}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className={cn("h-5 text-[11px]", CONFIDENCE_STYLE[metric.confidence])}>
+          {t("confidence.label")}: {t(`confidence.${metric.confidence}`)}
+        </Badge>
+        <span className="text-muted-foreground text-xs">
+          {t("analysis.asOf")}: {formatDate(metric.as_of, locale)}
+        </span>
+      </div>
+    </div>
+  );
+}

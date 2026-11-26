@@ -1,0 +1,244 @@
+{
+  "meta": {
+    "title": "MFIS — Mongolian Forest Intelligence System",
+    "description": "Decision-support system that analyses Mongolia's forest resources, change and risk with satellite imagery, GIS and AI."
+  },
+  "app": {
+    "name": "MFIS",
+    "tagline": "Mongolian Forest Intelligence System",
+    "skipToMap": "Skip to map",
+    "skipToAnalysis": "Skip to analysis"
+  },
+  "topbar": {
+    "search": "Search aimag or sum…",
+    "year": "Year",
+    "yearAria": "Choose the year to display",
+    "language": "Change language",
+    "theme": "Colour mode",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "Device setting",
+    "pdf": "Download PDF",
+    "pdfSoon": "PDF report arrives in phase 3",
+    "layers": "Layers",
+    "analysis": "Analysis",
+    "menu": "Menu"
+  },
+  "search": {
+    "title": "Find an area",
+    "description": "Search an aimag or sum by name to select the analysis area.",
+    "placeholder": "Aimag or sum name…",
+    "hint": "Type at least 2 letters",
+    "empty": "No results",
+    "loading": "Searching…",
+    "error": "Search failed. Please try again.",
+    "selecting": "Loading area…",
+    "selectError": "Could not select the area."
+  },
+  "levels": {
+    "country": "Country",
+    "aimag": "Aimag",
+    "sum": "Sum",
+    "forest_unit": "Forest unit"
+  },
+  "layers": {
+    "title": "Layers",
+    "collapse": "Collapse layer panel",
+    "expand": "Expand layer panel",
+    "context": "Context layers",
+    "boundaries": "Aimag and sum boundaries",
+    "aoi": "Selected area",
+    "notReady": "Not computed",
+    "notReadyHint": "This layer can be switched on once it has been computed.",
+    "temporal": "Follows year",
+    "legend": "Legend",
+    "items": {
+      "forest-mask": "Forest mask (10 m)",
+      "tree-species": "Tree species",
+      "loss-year": "Year of forest loss",
+      "burn-severity": "Burn severity (dNBR)",
+      "fire-susceptibility": "Fire susceptibility",
+      "active-fires": "Active fires (FIRMS)",
+      "health-z": "Health anomaly",
+      "suitability": "Reforestation suitability",
+      "biomass": "Above-ground biomass"
+    }
+  },
+  "legend": {
+    "dnbr": {
+      "unburned": "Unburned",
+      "low": "Low",
+      "moderateLow": "Moderate-low",
+      "moderateHigh": "Moderate-high",
+      "high": "High"
+    },
+    "risk": {
+      "veryLow": "Very low",
+      "low": "Low",
+      "moderate": "Moderate",
+      "high": "High",
+      "veryHigh": "Very high"
+    },
+    "species": {
+      "larch": "Larch",
+      "scots_pine": "Scots pine",
+      "siberian_pine": "Siberian pine",
+      "spruce_fir": "Spruce, fir",
+      "birch": "Birch"
+    },
+    "older": "Older",
+    "newer": "Newer",
+    "lowValue": "Low",
+    "highValue": "High",
+    "stress": "Stress",
+    "healthy": "Normal"
+  },
+  "modules": {
+    "m01": {
+      "name": "Forest mapping",
+      "question": "How many hectares of forest are in this area?",
+      "pending": "The forest mask and tree-species map are computed from Sentinel-2 in phase 2."
+    },
+    "m02": {
+      "name": "Forest change",
+      "question": "When and how much forest was lost?",
+      "pending": "Loss year, burn severity and degradation are computed with LandTrendr and dNBR in phase 2."
+    },
+    "m03": {
+      "name": "Fire risk",
+      "question": "Which parts are most prone to fire?",
+      "pending": "The fire-susceptibility map and daily FWI are computed in phase 2."
+    },
+    "m04": {
+      "name": "Forest health",
+      "question": "Is the forest under stress?"
+    },
+    "m05": {
+      "name": "Reforestation",
+      "question": "Where and which trees should be planted?"
+    },
+    "m06": {
+      "name": "Growth and carbon",
+      "question": "How much carbon does the forest store?"
+    },
+    "m07": {
+      "name": "Management report",
+      "question": "Download a report for the selected area",
+      "pending": "A PDF report with all module results and rule-based recommendations arrives in phase 3."
+    }
+  },
+  "status": {
+    "not_computed": "Not computed",
+    "planned": "Planned",
+    "ready": "Ready",
+    "running": "Computing",
+    "failed": "Failed"
+  },
+  "confidence": {
+    "label": "Confidence",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "analysis": {
+    "title": "Analysis",
+    "pilot": "Pilot area",
+    "selected": "Selected area",
+    "area": "Area",
+    "sums": "Sums included",
+    "phase": "Phase {phase}",
+    "upcoming": "Next phases",
+    "upcomingHint": "Data structures for these modules are in place; algorithms follow in phase 2.",
+    "details": "Sources and method",
+    "dataSources": "Data used",
+    "method": "Method",
+    "asOf": "Date",
+    "sources": "Sources",
+    "ci": "95% confidence interval",
+    "whatMeans": "What does this mean?",
+    "noValue": "No numeric result yet",
+    "loading": "Loading analysis…",
+    "error": "Could not load the analysis.",
+    "retry": "Try again",
+    "empty": "Click a sum on the map or use the search above to choose an area.",
+    "fit": "Show the whole area",
+    "reportDisabled": "Report not available yet",
+    "areaMethod": "Area computed in an equal-area projection (EPSG:6933).",
+    "aoiMethod": "Area chosen as the adjacent sums with the most Hansen v1.13 tree cover ≥10%."
+  },
+  "datasets": {
+    "sentinel2_l2a": "Sentinel-2 L2A",
+    "copernicus_dem_glo30": "Copernicus DEM GLO-30",
+    "esa_worldcover": "ESA WorldCover",
+    "landsat_c2_l2": "Landsat 5/7/8/9",
+    "hansen_gfc": "Hansen GFC v1.13",
+    "firms_viirs": "NASA FIRMS VIIRS",
+    "era5_land": "ERA5-Land",
+    "osm": "OpenStreetMap",
+    "soilgrids": "SoilGrids 2.0",
+    "gedi": "GEDI",
+    "geoboundaries_mng": "geoBoundaries"
+  },
+  "timeline": {
+    "label": "Year",
+    "aria": "Choose the year to display, 2001–2025",
+    "play": "Play through years",
+    "pause": "Pause",
+    "prev": "Previous year",
+    "next": "Next year",
+    "noTemporal": "No time-dependent layer is active yet"
+  },
+  "map": {
+    "label": "Mongolia forest map",
+    "fit": "Zoom to selected area",
+    "home": "Show all of Mongolia",
+    "clickHint": "Click a sum to select it as the analysis area",
+    "loading": "Loading map…",
+    "loadError": "Could not load the basemap."
+  },
+  "footer": {
+    "disclaimer": "This is a decision-support draft, not an official forest management plan.",
+    "sources": "Sources",
+    "glossary": "Glossary",
+    "api": "API docs",
+    "version": "Version {version}"
+  },
+  "sourcesPage": {
+    "title": "Sources and licences",
+    "intro": "MFIS uses only free and open data. Every layer and PDF report shows the attributions below.",
+    "attribution": "Required attribution",
+    "license": "Licence",
+    "provider": "Provider",
+    "modules": "Modules",
+    "verified": "Version verified",
+    "notVerified": "Version checked in phase 1",
+    "back": "Back to map",
+    "loading": "Loading sources…",
+    "error": "Could not load the source list."
+  },
+  "glossaryPage": {
+    "title": "Glossary",
+    "intro": "Short explanations of the terms used in the system: what they mean, their range, and what a high value indicates.",
+    "range": "Range",
+    "highMeans": "When high",
+    "loading": "Loading glossary…",
+    "error": "Could not load the glossary."
+  },
+  "errors": {
+    "network_error": "Could not reach the server. Check your connection.",
+    "server_error": "The server had a problem. Please try again later.",
+    "not_found": "Not found.",
+    "contract_mismatch": "The server response had an unexpected structure.",
+    "aoi_too_large": "The area is too large: {actual_km2} km² (limit {max_km2} km²).",
+    "aoi_too_many_vertices": "The polygon has too many vertices ({actual}; limit {max}).",
+    "aoi_not_polygon": "The area must be a polygon.",
+    "aoi_invalid_geojson": "The GeoJSON is not valid.",
+    "aoi_bad_coordinates": "Coordinates must be WGS84 longitude/latitude degrees.",
+    "aoi_empty": "No area remains after repairing the polygon.",
+    "unknown": "Something went wrong."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to home"
+  }
+}
