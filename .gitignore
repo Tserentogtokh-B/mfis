@@ -9,6 +9,7 @@ data/**
 !data/README.md
 
 # --- secrets ---
+.secrets/
 .env
 .env.*
 !.env.example

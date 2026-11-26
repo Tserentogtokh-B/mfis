@@ -114,7 +114,7 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | Үе | Төлөв |
 | --- | --- |
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
-| 1. Өгөгдлийн урсгал | 1a ✔ Hansen хорогдлын он (COG + TiTiler + оны шүүлт); 1b–1e GEE эрх, FIRMS түлхүүр хүлээж байна — [төлөвлөгөө](docs/plans/phase1.md) |
+| 1. Өгөгдлийн урсгал | 1a ✔ Hansen хорогдлын он; 1b–1e GEE, FIRMS хандалт хүлээж байна — [тохируулах заавар](docs/setup_access.md), [төлөвлөгөө](docs/plans/phase1.md) |
 | 2. Модуль 01–03 | — |
 | 3. Нэгтгэл | — |
 | 4. Баталгаажуулалт | — |

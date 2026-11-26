@@ -170,9 +170,17 @@ services:
       context: .
       dockerfile: pipelines/Dockerfile
     image: mfis-pipelines:dev
+    env_file:
+      - path: .env
+        required: false
+    stdin_open: true
+    tty: true
     volumes:
       - ./pipelines:/app/pipelines
       - ./data:/data
+      - ./docs:/app/docs
+      # Earth Engine OAuth token / service-account key (never in git; see docs/setup_access.md)
+      - ${MFIS_SECRETS_DIR:-./.secrets}/earthengine:/root/.config/earthengine
 
 volumes:
   pgdata:
