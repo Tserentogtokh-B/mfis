@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MapLayer } from "@/lib/api";
 import { MODULE_CATALOG, RAMPS } from "@/lib/catalog";
 import { AOI_STYLE, sampleRamp } from "@/lib/palettes";
+import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
 import { useLayers } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -28,10 +29,23 @@ function ModuleNumber({ id, className }: { id: string; className?: string }) {
   );
 }
 
+/** Basemap-context rasters, bottom to top. */
+export const BASE_LAYERS = [
+  { slug: "s2-truecolor", swatch: "bg-gradient-to-r from-emerald-900 via-lime-700 to-amber-200" },
+  { slug: "hillshade", swatch: "bg-gradient-to-r from-zinc-700 via-zinc-300 to-zinc-500" },
+] as const;
+
 /** Legend, time filter and attribution for a switched-on layer (§4.3, §6.4). */
-function LayerDetail({ layer }: { layer: MapLayer }) {
+function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[] }) {
   const t = useTranslations();
   const year = useDashboard((s) => s.year);
+  if (!layer) {
+    return (
+      <p className="bg-muted/50 text-muted-foreground mx-1 mt-1 mb-2 rounded-lg border p-2.5 text-xs" role="status">
+        {t("legend.noDataYear", { year, range: yearRange(years) })}
+      </p>
+    );
+  }
   const legend = layer.legend_json;
   const [min, max] = legend.rescale ?? [0, 1];
   const offset = legend.value_offset ?? 0;
@@ -51,9 +65,17 @@ function LayerDetail({ layer }: { layer: MapLayer }) {
         ))}
       </div>
       <div className="text-muted-foreground flex justify-between tabular-nums">
-        <span>{min + offset}</span>
-        <span>{max + offset}</span>
+        <span>{legend.label_min ?? min + offset}</span>
+        <span>{legend.label_max ?? max + offset}</span>
       </div>
+      {legend.temporal === "yearly" && layer.year !== null && (
+        <p className="font-medium">{t("legend.yearShown", { year: layer.year })}</p>
+      )}
+      {layer.slug === "ndvi-summer" && (
+        <p className="text-muted-foreground leading-snug">
+          {t("legend.ndviNote")} {t("legend.lowObs")}
+        </p>
+      )}
       {cumulative && (
         <p className="font-medium">{t("legend.lossUpTo", { year: Math.min(year, max + offset) })}</p>
       )}
@@ -75,7 +97,8 @@ export function LayerPanelContent() {
   const active = useDashboard((s) => s.activeLayers);
   const toggleLayer = useDashboard((s) => s.toggleLayer);
   const layers = useLayers();
-  const available = new Map((layers.data ?? []).map((l) => [l.slug, l]));
+  const year = useDashboard((s) => s.year);
+  const available = groupBySlug(layers.data ?? []);
 
   return (
     <div className="flex flex-col gap-5 p-3">
@@ -104,27 +127,35 @@ export function LayerPanelContent() {
             aria-label={t("layers.boundaries")}
           />
         </label>
-        {available.get("hillshade") && (
-          <div className="flex flex-col">
-            <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
-              <span
-                aria-hidden
-                className="h-2.5 w-12 rounded-[3px] bg-gradient-to-r from-zinc-700 via-zinc-300 to-zinc-500 ring-1 ring-black/10 dark:ring-white/15"
-              />
-              <span className="flex-1">{t("layers.hillshade")}</span>
-              <Switch
-                checked={active.includes("hillshade")}
-                onCheckedChange={() => toggleLayer("hillshade")}
-                aria-label={t("layers.hillshade")}
-              />
-            </label>
-            {active.includes("hillshade") && (
-              <p className="text-muted-foreground mx-1 mb-1 text-[11px] leading-snug">
-                © {available.get("hillshade")?.source_attribution}
-              </p>
-            )}
-          </div>
-        )}
+        {BASE_LAYERS.map(({ slug, swatch }) => {
+          const choice = pickLayer(available.get(slug), year);
+          if (!choice.layer) return null;
+          const label =
+            slug === "s2-truecolor"
+              ? t("layers.truecolor", { year: choice.layer.year ?? "" })
+              : t("layers.hillshade");
+          return (
+            <div key={slug} className="flex flex-col">
+              <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
+                <span
+                  aria-hidden
+                  className={cn("h-2.5 w-12 rounded-[3px] ring-1 ring-black/10 dark:ring-white/15", swatch)}
+                />
+                <span className="flex-1">{label}</span>
+                <Switch
+                  checked={active.includes(slug)}
+                  onCheckedChange={() => toggleLayer(slug)}
+                  aria-label={label}
+                />
+              </label>
+              {active.includes(slug) && (
+                <p className="text-muted-foreground mx-1 mb-1 text-[11px] leading-snug">
+                  © {choice.layer.source_attribution}
+                </p>
+              )}
+            </div>
+          );
+        })}
       </section>
 
       {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => {
@@ -142,7 +173,8 @@ export function LayerPanelContent() {
             </h3>
             <ul className="flex flex-col gap-0.5">
               {module.layers.map((spec) => {
-                const layer = available.get(spec.slug);
+                const records = available.get(spec.slug);
+                const choice = pickLayer(records, year);
                 const name = t(`layers.items.${spec.slug}`);
                 const label = (
                   <>
@@ -155,7 +187,7 @@ export function LayerPanelContent() {
                     </span>
                   </>
                 );
-                if (!layer) {
+                if (!records) {
                   return (
                     <li key={spec.slug}>
                       <Tooltip>
@@ -181,7 +213,7 @@ export function LayerPanelContent() {
                       {label}
                       <Switch checked={on} onCheckedChange={() => toggleLayer(spec.slug)} aria-label={name} />
                     </label>
-                    {on && <LayerDetail layer={layer} />}
+                    {on && <LayerDetail layer={choice.layer} years={choice.years} />}
                   </li>
                 );
               })}

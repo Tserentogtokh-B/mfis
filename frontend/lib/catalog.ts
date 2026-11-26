@@ -23,6 +23,7 @@ export type LegendSpec =
 
 export type LayerSlug =
   | "forest-mask"
+  | "ndvi-summer"
   | "tree-species"
   | "loss-year"
   | "burn-severity"
@@ -54,6 +55,7 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
     id: "m01",
     layers: [
       { slug: "forest-mask", legend: { kind: "single", color: FOREST_MASK.color }, temporal: true },
+      { slug: "ndvi-summer", legend: { kind: "ramp", colormap: COLORMAPS.biomass }, temporal: true },
       {
         slug: "tree-species",
         legend: { kind: "classes", colors: TREE_SPECIES.map((s) => s.color) },

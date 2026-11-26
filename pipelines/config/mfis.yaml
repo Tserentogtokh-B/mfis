@@ -28,6 +28,14 @@ preprocess:                     # §7.1
     summer: ["06-16", "08-31"]
     autumn: ["09-01", "10-10"]
   years: [2017, 2025]
+  # Sentinel-2 L2A in Earth Engine is near-empty over the pilot before 2019
+  # (data/reference/s2_availability.csv, 2026-11-26): composites start in 2019.
+  s2_first_year: 2019
+  display_scale_m: 30          # NDVI/index display layers
+  truecolor_scale_m: 10
+  truecolor_year: 2025
+  truecolor_season: summer
+  truecolor_reflectance_max: 0.3   # linear display stretch 0..0.3 -> 1..255 (0 = nodata)
 
 terrain:                        # §7.1 relief from Copernicus DEM GLO-30 (a DSM)
   scale_m: 30

@@ -12,9 +12,10 @@ import { discreteColormap, sampleRamp } from "@/lib/palettes";
 export function tileUrl(layer: MapLayer, year: number): string {
   const params = new URLSearchParams({ url: `file://${layer.cog_path}` });
   const legend = layer.legend_json;
+  if (legend.bidx) params.set("bidx", String(legend.bidx));
   const [min, max] = legend.rescale ?? [0, 1];
   const ramp = RAMPS[legend.colormap ?? layer.palette];
-  if (layer.palette === "none") {
+  if (layer.palette === "none" || layer.palette === "rgb") {
     // Single-band greyscale (e.g. hillshade): TiTiler renders it as-is.
   } else if (ramp && Number.isInteger(min) && Number.isInteger(max) && max - min < 256) {
     // Discrete classes: one colour per integer value; cumulative layers follow the timeline.

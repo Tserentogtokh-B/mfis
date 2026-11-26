@@ -61,11 +61,13 @@
       "active-fires": "Active fires (FIRMS)",
       "health-z": "Health anomaly",
       "suitability": "Reforestation suitability",
-      "biomass": "Above-ground biomass"
+      "biomass": "Above-ground biomass",
+      "ndvi-summer": "NDVI (summer composite)"
     },
     "on": "Show",
     "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
-    "hillshade": "Hillshade (DEM)"
+    "hillshade": "Hillshade (DEM)",
+    "truecolor": "Sentinel-2 true colour (summer {year})"
   },
   "legend": {
     "dnbr": {
@@ -96,7 +98,11 @@
     "stress": "Stress",
     "healthy": "Normal",
     "lossUpTo": "Loss up to {year}",
-    "noLoss": "No loss"
+    "noLoss": "No loss",
+    "ndviNote": "High values mean green, dense vegetation (NDVI 0–1).",
+    "yearShown": "Summer {year} composite (16 Jun–31 Aug)",
+    "noDataYear": "No data for {year}. Available: {range}.",
+    "lowObs": "Pixels with fewer than 3 clear observations are low confidence."
   },
   "modules": {
     "m01": {
@@ -192,7 +198,8 @@
     "prev": "Previous year",
     "next": "Next year",
     "noTemporal": "No time-dependent layer is active yet",
-    "activeLoss": "Forest loss shown: 2001–{year}"
+    "activeLoss": "Forest loss shown: 2001–{year}",
+    "activeNdvi": "NDVI: summer {year}"
   },
   "map": {
     "label": "Mongolia forest map",

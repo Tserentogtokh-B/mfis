@@ -64,3 +64,16 @@ test("loss-year layer follows the timeline (when registered)", async ({ page, re
   await page.keyboard.press("Home");
   await expect(page.getByText("2001 он хүртэлх хорогдол")).toBeVisible();
 });
+
+test("NDVI shows only the selected year and says when a year has no data", async ({ page, request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
+  const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string; year: number | null }[];
+  const years = layers.filter((l) => l.slug === "ndvi-summer").map((l) => l.year);
+  test.skip(!years.includes(2025), "NDVI layers not built in this environment");
+  await page.goto("/mn");
+  await page.getByRole("switch", { name: "NDVI (зуны композит)" }).click();
+  await expect(page.getByText("2025 оны зуны композит (6/16–8/31)")).toBeVisible();
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("status").filter({ hasText: "2001 онд өгөгдөл байхгүй" })).toBeVisible();
+});

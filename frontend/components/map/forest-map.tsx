@@ -23,6 +23,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { BASEMAPS, INITIAL_VIEW, MARTIN_URL, MONGOLIA_BOUNDS } from "@/lib/config";
 import { AOI_STYLE } from "@/lib/palettes";
 import { RasterLayers } from "@/components/map/raster-layers";
+import { BASE_LAYERS } from "@/components/panels/layer-panel";
+import { groupBySlug, pickLayer } from "@/lib/layers";
 import { useAoi, useErrorMessage, useLayers, usePilotAoi, useSelectAdminUnit } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { useAppLocale } from "@/lib/use-app-locale";
@@ -36,7 +38,7 @@ const isAimag: ExpressionSpecification = ["==", ["get", "level"], "aimag"];
 type Hover = { id: number; name: string; x: number; y: number } | null;
 
 /** Context rasters drawn under basemap labels and under data layers. */
-const BASE_LAYER_SLUGS = new Set(["hillshade"]);
+const BASE_LAYER_SLUGS = new Set<string>(BASE_LAYERS.map((b) => b.slug));
 
 function firstSymbolLayer(map: maplibregl.Map): string | undefined {
   return map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
@@ -65,7 +67,10 @@ export default function ForestMap() {
   const year = useDashboard((s) => s.year);
   const activeSlugs = useDashboard((s) => s.activeLayers);
   const layers = useLayers();
-  const activeLayers = (layers.data ?? []).filter((l) => activeSlugs.includes(l.slug));
+  const bySlug = groupBySlug(layers.data ?? []);
+  const activeLayers = activeSlugs
+    .map((slug) => pickLayer(bySlug.get(slug), year).layer)
+    .filter((l): l is NonNullable<typeof l> => l !== null);
   const baseLayers = activeLayers.filter((l) => BASE_LAYER_SLUGS.has(l.slug));
   const dataLayers = activeLayers.filter((l) => !BASE_LAYER_SLUGS.has(l.slug));
   const [labelLayerId, setLabelLayerId] = useState<string | undefined>(undefined);
@@ -257,7 +262,15 @@ export default function ForestMap() {
         {loaded && (
           <>
             <RasterLayers
-              layers={baseLayers}
+              layers={baseLayers.filter((l) => l.slug === "s2-truecolor")}
+              year={year}
+              opacity={1}
+              beforeId={
+                mapInstance?.getLayer("raster-hillshade") ? "raster-hillshade" : anchorBelowData
+              }
+            />
+            <RasterLayers
+              layers={baseLayers.filter((l) => l.slug === "hillshade")}
               year={year}
               opacity={dark ? 0.5 : 0.4}
               beforeId={anchorBelowData}

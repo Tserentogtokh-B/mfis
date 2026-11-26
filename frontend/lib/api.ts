@@ -148,6 +148,9 @@ export const LayerSchema = z.object({
       rescale: z.tuple([z.number(), z.number()]).optional(),
       value_offset: z.number().optional(),
       temporal: z.string().optional(),
+      bidx: z.number().optional(),
+      label_min: z.string().optional(),
+      label_max: z.string().optional(),
     })
     .passthrough(),
 });

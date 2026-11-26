@@ -18,16 +18,14 @@ Usage::
 
 from __future__ import annotations
 
-import json
 import logging
 
 import ee
 import numpy as np
 import rasterio
-from shapely.geometry import shape
-from shapely.ops import unary_union
 
-from pipelines.common.config import aoi_dir, data_dir, load_config, load_datasets
+from pipelines.aoi.pilot import load_pilot_aoi
+from pipelines.common.config import data_dir, load_config, load_datasets
 from pipelines.common.grid import Grid, grid_for
 from pipelines.gee.download import download
 from pipelines.gee.session import initialize
@@ -92,8 +90,7 @@ def build() -> LayerRecord:
     tcfg = cfg["terrain"]
     ds = load_datasets()["copernicus_dem_glo30"]
     crs = str(cfg["crs"]["storage_utm_khentii"])
-    fc = json.loads((aoi_dir() / "pilot.geojson").read_text(encoding="utf-8"))
-    aoi = unary_union([shape(f["geometry"]) for f in fc["features"]])
+    aoi = load_pilot_aoi()
     grid = grid_for(aoi, crs, float(tcfg["scale_m"]))
     log.info("grid %s %dx%d @ %.0f m", crs, grid.width, grid.height, grid.scale)
 

@@ -11,7 +11,7 @@ import json
 import logging
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import rasterio
@@ -139,14 +139,21 @@ def write_cog(
     *,
     nodata: int,
     tags: dict[str, str] | None = None,
+    band_names: list[str] | None = None,
+    overview_resampling: Literal["nearest", "average"] = "nearest",
 ) -> Path:
-    """Write a single-band deflate COG with internal overviews (nearest) and validate it."""
+    """Write a deflate COG with internal overviews and validate it.
+
+    ``array`` is ``(height, width)`` or ``(bands, height, width)``. Use ``nearest`` overviews
+    for classes and ``average`` for continuous values (NDVI, reflectance).
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
+    stack = array[np.newaxis, ...] if array.ndim == 2 else array
     profile = {
         "driver": "GTiff",
-        "height": array.shape[0],
-        "width": array.shape[1],
-        "count": 1,
+        "height": stack.shape[1],
+        "width": stack.shape[2],
+        "count": stack.shape[0],
         "dtype": str(array.dtype),
         "crs": crs,
         "transform": transform,
@@ -156,15 +163,17 @@ def write_cog(
     cog_profile.update({"blockxsize": 512, "blockysize": 512})
     with MemoryFile() as mem:
         with mem.open(**profile) as tmp:
-            tmp.write(array, 1)
+            tmp.write(stack)
             if tags:
                 tmp.update_tags(**tags)
+            if band_names:
+                tmp.descriptions = tuple(band_names)
         with mem.open() as tmp:
             cog_translate(
                 tmp,
                 str(dest),
                 cog_profile,
-                overview_resampling="nearest",
+                overview_resampling=overview_resampling,
                 in_memory=True,
                 quiet=True,
                 # Fixed creation options keep reruns byte-identical (no timestamps).
@@ -174,7 +183,9 @@ def write_cog(
     if not is_valid:
         msg = f"invalid COG {dest}: {errors}"
         raise RuntimeError(msg)
-    log.info("wrote COG %s (%dx%d)", dest, array.shape[1], array.shape[0])
+    log.info(
+        "wrote COG %s (%d band(s), %dx%d)", dest, stack.shape[0], stack.shape[2], stack.shape[1]
+    )
     return dest
 
 

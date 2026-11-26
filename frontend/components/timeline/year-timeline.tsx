@@ -22,6 +22,7 @@ export function YearTimeline() {
   const setPlaying = useDashboard((s) => s.setPlaying);
   const stepYear = useDashboard((s) => s.stepYear);
   const lossActive = useDashboard((s) => s.activeLayers.includes("loss-year"));
+  const ndviActive = useDashboard((s) => s.activeLayers.includes("ndvi-summer"));
 
   useEffect(() => {
     if (!playing) return;
@@ -100,7 +101,11 @@ export function YearTimeline() {
       </div>
 
       <p className="text-muted-foreground hidden max-w-56 text-[11px] leading-tight xl:block">
-        {lossActive ? t("activeLoss", { year }) : t("noTemporal")}
+        {ndviActive
+          ? t("activeNdvi", { year })
+          : lossActive
+            ? t("activeLoss", { year })
+            : t("noTemporal")}
       </p>
     </div>
   );

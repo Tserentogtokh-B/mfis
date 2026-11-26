@@ -14,7 +14,9 @@ datasets:
     modules: [m01, m02, m04, m05]
     license: Copernicus Sentinel data terms (free, full and open)
     attribution: "Contains modified Copernicus Sentinel data [{year}]."
-    notes: Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit).
+    notes: >-
+      Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit). In Earth Engine the
+      L2A collection is near-empty over the pilot before 2019 (checked 2026-11-26).
     verified: true
     verified_on: "2026-11-26"
 

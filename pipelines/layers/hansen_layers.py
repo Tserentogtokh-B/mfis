@@ -12,13 +12,10 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 
-from shapely.geometry import shape
-from shapely.ops import unary_union
-
-from pipelines.common.config import aoi_dir, load_config, load_datasets
+from pipelines.aoi.pilot import load_pilot_aoi
+from pipelines.common.config import load_config, load_datasets
 from pipelines.common.grid import grid_for
 from pipelines.ingest.hansen import fetch_tiles
 from pipelines.layers.cog import (
@@ -41,8 +38,7 @@ def build_loss_year() -> LayerRecord:
     ds = load_datasets()["hansen_gfc"]
     version = str(ds["version"])
     crs = str(load_config()["crs"]["storage_utm_khentii"])
-    fc = json.loads((aoi_dir() / "pilot.geojson").read_text(encoding="utf-8"))
-    aoi = unary_union([shape(f["geometry"]) for f in fc["features"]])
+    aoi = load_pilot_aoi()
     tiles = fetch_tiles("lossyear", aoi.bounds)
     grid = grid_for(aoi, crs, RESOLUTION_M)  # shared AOI grid (aligned with DEM features)
     array, transform = clip_reproject(
