@@ -6,6 +6,7 @@ if [ "${MFIS_RUN_MIGRATIONS:-1}" = "1" ]; then
   python manage.py migrate --noinput
   python manage.py load_admin_units --if-empty
   python manage.py load_pilot_aoi
+  python manage.py load_layers
 fi
 
 exec "$@"
