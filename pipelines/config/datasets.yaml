@@ -1,0 +1,186 @@
+# MFIS dataset registry (CLAUDE.md §4). Single source of truth for IDs, versions, licenses.
+# `verified: true` only after checking the ID against the GEE catalog / provider page
+# (record `verified_on`). docs/data_sources.md is generated from this file.
+schema_version: 1
+
+datasets:
+  sentinel2_l2a:
+    title: Sentinel-2 MSI Level-2A (harmonized)
+    provider: Copernicus / ESA
+    gee_id: COPERNICUS/S2_SR_HARMONIZED
+    fallback: CDSE STAC (https://stac.dataspace.copernicus.eu/v1)
+    resolution_m: 10
+    temporal: "2017-"
+    modules: [m01, m02, m04, m05]
+    license: Copernicus Sentinel data terms (free, full and open)
+    attribution: "Contains modified Copernicus Sentinel data [{year}]."
+    notes: Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit).
+    verified: false
+
+  cloud_score_plus:
+    title: Cloud Score+ for Sentinel-2 (harmonized)
+    provider: Google
+    gee_id: GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED
+    resolution_m: 10
+    modules: [m01, m02, m04, m05]
+    license: CC BY 4.0
+    attribution: "Cloud Score+ (Pasquarella et al., 2023), Google."
+    verified: false
+
+  sentinel1_grd:
+    title: Sentinel-1 SAR GRD
+    provider: Copernicus / ESA
+    gee_id: COPERNICUS/S1_GRD
+    resolution_m: 10
+    modules: [m02, m03]
+    license: Copernicus Sentinel data terms
+    attribution: "Contains modified Copernicus Sentinel data [{year}]."
+    verified: false
+
+  landsat_c2_l2:
+    title: Landsat 5/7/8/9 Collection 2 Level-2
+    provider: USGS
+    gee_id:
+      - LANDSAT/LT05/C02/T1_L2
+      - LANDSAT/LE07/C02/T1_L2
+      - LANDSAT/LC08/C02/T1_L2
+      - LANDSAT/LC09/C02/T1_L2
+    resolution_m: 30
+    temporal: "1985-"
+    modules: [m02]
+    license: Public domain (USGS)
+    attribution: "Landsat imagery courtesy of the U.S. Geological Survey."
+    notes: Harmonize sensors (OLI vs TM/ETM+) before trend analysis.
+    verified: false
+
+  hansen_gfc:
+    title: Hansen Global Forest Change v1.13 (2000-2025)
+    provider: UMD / Google / USGS / NASA
+    gee_id: UMD/hansen/global_forest_change_2025_v1_13
+    http_tiles: https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_{band}_{tile}.tif
+    version: v1.13
+    resolution_m: 30
+    modules: [m02]
+    license: CC BY 4.0
+    attribution: "Hansen et al. (2013) Science 342: 850-853; UMD/Google/USGS/NASA."
+    notes: Stand-replacement loss only. HTTP tiles verified reachable 2026-11-26.
+    verified: false
+
+  wri_gdm_drivers:
+    title: Drivers of forest loss (WRI/GDM v1.3)
+    provider: WRI / Google DeepMind
+    gee_id: projects/landandcarbon/assets/wri_gdm_drivers_forest_loss_1km/v1_3_2001_2025
+    resolution_m: 1000
+    modules: [m02]
+    license: CC BY 4.0
+    verified: false
+
+  esa_worldcover:
+    title: ESA WorldCover 10 m (2020 v100, 2021 v200)
+    provider: ESA WorldCover consortium
+    gee_id: [ESA/WorldCover/v100, ESA/WorldCover/v200]
+    resolution_m: 10
+    modules: [m01]
+    license: CC BY 4.0
+    attribution: "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2020/2021) processed by ESA WorldCover consortium."
+    notes: Overall accuracy ~77%; labels must be cleaned before training.
+    verified: false
+
+  dynamic_world:
+    title: Dynamic World V1
+    provider: Google / WRI
+    gee_id: GOOGLE/DYNAMICWORLD/V1
+    resolution_m: 10
+    modules: [m01]
+    license: CC BY 4.0
+    optional: true
+    verified: false
+
+  firms_viirs:
+    title: NASA FIRMS active fire (VIIRS 375 m)
+    provider: NASA LANCE / EOSDIS
+    api: https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{SOURCE}/{AREA}/{DAYS}/{DATE}
+    sources_nrt: [VIIRS_NOAA20_NRT, VIIRS_NOAA21_NRT]
+    sources_archive: [VIIRS_NOAA20_SP, VIIRS_NOAA21_SP, VIIRS_SNPP_SP]
+    resolution_m: 375
+    modules: [m03]
+    license: NASA open data
+    attribution: "NASA FIRMS (LANCE / EOSDIS)."
+    notes: 5,000 transactions per 10 min. Suomi NPP NRT stopped 2026-11-02 (archive only).
+    verified: false
+
+  modis_burned_area:
+    title: MODIS Burned Area MCD64A1 v6.1
+    provider: NASA
+    gee_id: MODIS/061/MCD64A1
+    resolution_m: 500
+    temporal: "2001-"
+    modules: [m03]
+    license: NASA open data
+    notes: Terra/Aqua end 2026-2027 -> historical labels only.
+    verified: false
+
+  era5_land:
+    title: ERA5-Land reanalysis
+    provider: Copernicus Climate Change Service (C3S) / ECMWF
+    gee_id: [ECMWF/ERA5_LAND/HOURLY, ECMWF/ERA5_LAND/DAILY_AGGR]
+    cds_dataset: reanalysis-era5-land
+    resolution_deg: 0.1
+    modules: [m03, m04, m05, m06]
+    license: Copernicus C3S licence
+    attribution: "ERA5-Land: Copernicus Climate Change Service (C3S)."
+    notes: FWI uses local noon (UTC+8 -> 04:00 UTC; western aimags UTC+7).
+    verified: false
+
+  soilgrids:
+    title: SoilGrids 2.0
+    provider: ISRIC - World Soil Information
+    http: https://files.isric.org/soilgrids/latest/data/
+    resolution_m: 250
+    modules: [m05, m06]
+    license: CC BY 4.0
+    attribution: "SoilGrids: ISRIC - World Soil Information (CC BY 4.0)."
+    verified: false
+
+  copernicus_dem_glo30:
+    title: Copernicus DEM GLO-30
+    provider: ESA / DLR / Airbus
+    gee_id: COPERNICUS/DEM/GLO30
+    resolution_m: 30
+    modules: [m01, m02, m03, m04, m05, m06]
+    license: Copernicus DEM licence
+    attribution: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
+    notes: DSM (surface model), not bare-earth.
+    verified: false
+
+  gedi:
+    title: GEDI L2A / L4A / L4B
+    provider: NASA / UMD
+    gee_id: [LARSE/GEDI/GEDI02_A_002_MONTHLY, LARSE/GEDI/GEDI04_A_002_MONTHLY, LARSE/GEDI/GEDI04_B_002]
+    modules: [m06]
+    license: NASA open data
+    notes: Coverage only up to 51.6 N.
+    verified: false
+
+  osm:
+    title: OpenStreetMap (Geofabrik Mongolia extract)
+    provider: OpenStreetMap contributors
+    http: https://download.geofabrik.de/asia/mongolia-latest.osm.pbf
+    modules: [m03, m05, basemap]
+    license: ODbL 1.0
+    attribution: "© OpenStreetMap contributors (ODbL)."
+    verified: false
+
+  geoboundaries_mng:
+    title: geoBoundaries Mongolia ADM0-ADM2 (gbOpen)
+    provider: William & Mary geoLab
+    api: https://www.geoboundaries.org/api/current/gbOpen/MNG/{level}/
+    levels:
+      ADM0: {license: ODbL 1.0, source: "OpenStreetMap, Wambacher"}
+      ADM1: {license: ODbL 1.0, source: "OpenStreetMap, Wambacher"}
+      ADM2: {license: CC BY 3.0 IGO, source: "National Statistical Office of Mongolia, OCHA ROAP"}
+    modules: [aoi]
+    attribution: "Boundaries: geoBoundaries (Runfola et al., 2020); ADM0-1 © OpenStreetMap contributors (ODbL); ADM2 NSO Mongolia / OCHA ROAP (CC BY 3.0 IGO)."
+    notes: Licenses read from the geoBoundaries API on 2026-11-26.
+    verified: true
+    verified_on: "2026-11-26"

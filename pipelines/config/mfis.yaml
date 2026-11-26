@@ -1,0 +1,63 @@
+# MFIS method constants (CLAUDE.md §7). Code must read constants from here, never hard-code.
+# Equation numbers refer to docs/methods.md.
+schema_version: 1
+
+crs:
+  storage_utm_khentii: "EPSG:32649"
+  storage_utm_bogd_khan: "EPSG:32648"
+  equal_area: "EPSG:6933"
+  web_tiles: "EPSG:3857"
+  api: "EPSG:4326"
+
+aoi:
+  pilot: A_khentii
+  target_area_km2: 10000
+  area_tolerance: [0.8, 1.3]  # accepted pilot area = target x [min, max]
+  max_sums: 5                 # largest combination of adjacent sums considered
+  max_area_km2: 15000         # API limit for user-drawn / uploaded AOIs
+  max_vertices: 5000
+  # FAO FRA forest definition uses canopy cover > 10 %. Hansen treecover2000 under-estimates
+  # open Siberian-larch canopies, so a 30 % threshold misses most Mongolian forest.
+  treecover_threshold_pct: 10
+
+preprocess:                     # §7.1
+  cloud_score_plus_threshold: 0.6
+  cloud_score_plus_band: cs
+  seasons:                      # month-day ranges for median composites
+    spring: ["05-01", "06-15"]
+    summer: ["06-16", "08-31"]
+    autumn: ["09-01", "10-10"]
+  years: [2017, 2025]
+
+m02_change:                     # §7.3
+  landtrendr:
+    maxSegments: 6
+    spikeThreshold: 0.9
+    vertexCountOvershoot: 3
+    preventOneYearRecovery: true
+    recoveryThreshold: 0.25
+    pvalThreshold: 0.05
+    bestModelProportion: 0.75
+    minObservationsNeeded: 6
+  ccdc_harmonics: 2
+  dnbr_classes:                 # Key & Benson (2006), lower bounds
+    unburned: -.inf
+    low: 0.10
+    moderate_low: 0.27
+    moderate_high: 0.44
+    high: 0.66
+
+m03_risk:                       # §7.4
+  negative_to_positive_ratio: 3
+  firms_min_confidence: nominal # exclude "low"
+  train_years: [2012, 2023]
+  test_years: [2024, 2026]
+  local_noon_utc: "04:00"       # UTC+8
+  risk_classes: 5
+
+validation:                     # §8
+  block_size_km: 10
+  cv_folds: 5
+  random_seed: 20261126
+  low_confidence_probability: 0.6
+  low_confidence_min_obs: 3
