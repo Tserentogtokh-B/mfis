@@ -31,6 +31,7 @@ from pipelines.common.config import data_dir
 log = logging.getLogger(__name__)
 
 MANIFEST_NAME = "layers.json"
+LARGE_COG_BYTES = 256 * 1024 * 1024  # above this, rio-cogeo uses temp files instead of RAM
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,7 +175,7 @@ def write_cog(
                 str(dest),
                 cog_profile,
                 overview_resampling=overview_resampling,
-                in_memory=True,
+                in_memory=stack.nbytes < LARGE_COG_BYTES,
                 quiet=True,
                 # Fixed creation options keep reruns byte-identical (no timestamps).
                 config={"GDAL_TIFF_INTERNAL_MASK": True},

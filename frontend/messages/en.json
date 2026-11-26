@@ -102,7 +102,13 @@
     "ndviNote": "High values mean green, dense vegetation (NDVI 0–1).",
     "yearShown": "Summer {year} composite (16 Jun–31 Aug)",
     "noDataYear": "No data for {year}. Available: {range}.",
-    "lowObs": "Pixels with fewer than 3 clear observations are low confidence."
+    "lowObs": "Pixels with fewer than 3 clear observations are low confidence.",
+    "landsatFill": "No Sentinel-2 L2A data for this year: filled with Landsat 8 and harmonised to Sentinel-2 NDVI. Slightly less precise than 2019+.",
+    "firesYear": "{year}: {all} detections, {forest} in forest",
+    "firesNone": "No detections recorded in {year}",
+    "firmsNote": "NASA FIRMS VIIRS (375 m) active-fire detections; dot size = FRP (MW). Forest membership is provisional (Hansen tree cover ≥10%).",
+    "calibrationSkill": "Holdout check 2024–2025: RMSE {rmse} (NDVI units).",
+    "lowObsShare": "Low-confidence pixels (< {min} clear observations): {share} of the area."
   },
   "modules": {
     "m01": {

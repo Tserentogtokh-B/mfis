@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BASEMAPS, INITIAL_VIEW, MARTIN_URL, MONGOLIA_BOUNDS } from "@/lib/config";
-import { AOI_STYLE } from "@/lib/palettes";
+import { AOI_STYLE, FIRMS_POINT } from "@/lib/palettes";
 import { RasterLayers } from "@/components/map/raster-layers";
 import { BASE_LAYERS } from "@/components/panels/layer-panel";
 import { groupBySlug, pickLayer } from "@/lib/layers";
@@ -66,6 +66,7 @@ export default function ForestMap() {
   const aoi = useAoi(aoiId);
   const year = useDashboard((s) => s.year);
   const activeSlugs = useDashboard((s) => s.activeLayers);
+  const firesOn = activeSlugs.includes("active-fires");
   const layers = useLayers();
   const bySlug = groupBySlug(layers.data ?? []);
   const activeLayers = activeSlugs
@@ -297,6 +298,41 @@ export default function ForestMap() {
               type="line"
               layout={{ "line-join": "round" }}
               paint={{ "line-color": colors.aoiLine, "line-width": 2.25 }}
+            />
+          </Source>
+        )}
+
+        {firesOn && (
+          <Source
+            id="fires"
+            type="vector"
+            url={`${MARTIN_URL}/fire_event`}
+            attribution="NASA FIRMS (LANCE / EOSDIS)"
+          >
+            <Layer
+              id="fires-points"
+              type="circle"
+              source-layer="fire_event"
+              filter={["==", ["slice", ["to-string", ["get", "acq_datetime"]], 0, 4], String(year)]}
+              paint={{
+                "circle-color": FIRMS_POINT.color,
+                "circle-stroke-color": FIRMS_POINT.stroke,
+                "circle-stroke-width": 0.8,
+                "circle-opacity": 0.9,
+                "circle-radius": [
+                  "interpolate",
+                  ["linear"],
+                  ["coalesce", ["get", "frp"], 1],
+                  0,
+                  2.5,
+                  20,
+                  4,
+                  100,
+                  7,
+                  500,
+                  10,
+                ],
+              }}
             />
           </Source>
         )}

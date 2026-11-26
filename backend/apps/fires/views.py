@@ -5,12 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib.gis.geos import Polygon
-from django.db.models import QuerySet
+from django.db.models import Count, Max, Min, Q, QuerySet
+from django.db.models.functions import ExtractYear
 from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.common.exceptions import DomainError
 from apps.fires.models import FireEvent
@@ -32,6 +34,36 @@ def parse_bbox(raw: str) -> Polygon:
     poly = Polygon.from_bbox((minx, miny, maxx, maxy))
     poly.srid = 4326
     return poly
+
+
+class FireSummaryView(APIView):
+    """``GET /fires/summary`` — detection counts per year (all and in forest), sources, span."""
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        """Return aggregate counts used by the layer panel."""
+        rows = (
+            FireEvent.objects.annotate(year=ExtractYear("acq_datetime"))
+            .values("year")
+            .annotate(total=Count("id"), forest=Count("id", filter=Q(in_forest=True)))
+            .order_by("year")
+        )
+        span = FireEvent.objects.aggregate(first=Min("acq_datetime"), last=Max("acq_datetime"))
+        sources = list(
+            FireEvent.objects.order_by("source").values_list("source", flat=True).distinct()
+        )
+        return Response(
+            {
+                "total": sum(r["total"] for r in rows),
+                "by_year": {
+                    str(r["year"]): {"all": r["total"], "forest": r["forest"]} for r in rows
+                },
+                "sources": sources,
+                "first": span["first"],
+                "last": span["last"],
+                "in_forest_method": "provisional: Hansen v1.13 treecover2000 >= 10 %",
+            }
+        )
 
 
 class FireListView(generics.ListAPIView[FireEvent]):

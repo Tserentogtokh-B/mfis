@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -77,16 +78,24 @@ def download(
     chunk_px: int = DEFAULT_CHUNK_PX,
     workers: int = 4,
     cache_root: Path | None = None,
+    encode: Callable[[np.ndarray], np.ndarray] | None = None,
+    out_fill: float | None = None,
 ) -> np.ndarray:
     """Download ``bands`` of ``image`` on ``grid`` as ``(bands, height, width)``.
 
     Masked pixels become ``nodata``. Chunks are cached as ``.npy`` files.
+
+    ``encode`` (optional) converts each float chunk to the final ``dtype`` as it arrives, so
+    large grids never hold a full float32 copy in memory (the 10 m RGB grid is ~2.9 GB as
+    float32 but ~0.7 GB as uint8). ``out_fill`` is the initial value of the output array
+    (default ``nodata``).
     """
     image = image.select(bands).unmask(nodata, sameFootprint=False).toFloat()
     key = cache_key(image, grid, bands)
     cache = (cache_root or reference_dir() / "gee_cache") / key
     cache.mkdir(parents=True, exist_ok=True)
-    out = np.full((len(bands), grid.height, grid.width), nodata, dtype=dtype)
+    fill = nodata if out_fill is None else out_fill
+    out = np.full((len(bands), grid.height, grid.width), fill, dtype=dtype)
     windows = list(chunk_windows(grid, chunk_px))
 
     def fetch(window: tuple[int, int, int, int]) -> tuple[tuple[int, int, int, int], np.ndarray]:
@@ -103,5 +112,6 @@ def download(
     log.info("GEE download %s: %d chunks (%d cached)", key, len(windows), cached)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for (r, c, h, w), arr in pool.map(fetch, windows):
-            out[:, r : r + h, c : c + w] = arr.astype(dtype)
+            chunk = encode(arr) if encode is not None else arr
+            out[:, r : r + h, c : c + w] = chunk.astype(dtype, copy=False)
     return out

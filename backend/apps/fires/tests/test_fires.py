@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.contrib.gis.geos import Point
+from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from apps.fires.models import FireEvent
@@ -50,3 +53,28 @@ def test_fires_bad_params(api: APIClient, params: dict[str, str], code: str) -> 
     resp = api.get("/api/v1/fires", params)
     assert resp.status_code == 400
     assert resp.json()["code"] == code
+
+
+def test_fire_summary_counts_by_year(api: APIClient, fires: None) -> None:
+    body = api.get("/api/v1/fires/summary").json()
+    assert body["total"] == 2
+    assert body["by_year"] == {"2025": {"all": 2, "forest": 1}}
+    assert body["sources"] == ["VIIRS_NOAA20_NRT"]
+
+
+def test_load_fires_command_is_idempotent(tmp_path: Path) -> None:
+    csv_path = tmp_path / "firms.csv"
+    csv_path.write_text(
+        "source,acq_date,acq_time,latitude,longitude,confidence,frp,daynight,in_forest\n"
+        "VIIRS_SNPP_SP,2015-04-12,512,48.5,110.1,n,8.2,D,1\n"
+        "VIIRS_SNPP_SP,2015-04-12,512,48.6,110.2,l,,N,0\n",
+        encoding="utf-8",
+    )
+    for _ in range(2):
+        call_command("load_fires", path=csv_path, stdout=StringIO())
+    assert FireEvent.objects.count() == 2
+    first = FireEvent.objects.order_by("geom").first()
+    assert first is not None
+    assert first.acq_datetime == datetime(2015, 4, 12, 5, 12, tzinfo=UTC)
+    assert FireEvent.objects.filter(in_forest=True).count() == 1
+    assert FireEvent.objects.filter(frp__isnull=True).count() == 1

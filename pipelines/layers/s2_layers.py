@@ -21,6 +21,9 @@ import logging
 
 import ee
 import numpy as np
+from rasterio.features import geometry_mask
+from rasterio.warp import transform_geom
+from shapely.geometry import mapping
 
 from pipelines.aoi.pilot import load_pilot_aoi
 from pipelines.common.config import load_config, load_datasets
@@ -54,6 +57,22 @@ def encode_ndvi(ndvi: np.ndarray, n_obs: np.ndarray, fetch_nodata: float) -> np.
     return out
 
 
+def obs_stats(n_obs: np.ndarray, inside: np.ndarray, min_obs: int) -> dict[str, float]:
+    """Clear-observation summary inside the AOI (feeds the legend; §9.4 low confidence)."""
+    o = n_obs[inside]
+    return {
+        "n_obs_median": float(np.median(o)),
+        "low_obs_share": round(float(np.mean(o < min_obs)), 4),
+        "min_obs": float(min_obs),
+    }
+
+
+def aoi_mask(grid_transform: object, height: int, width: int, crs: str) -> np.ndarray:
+    """True inside the pilot AOI on a grid."""
+    geom = transform_geom("EPSG:4326", crs, mapping(load_pilot_aoi()))
+    return ~geometry_mask([geom], out_shape=(height, width), transform=grid_transform)
+
+
 def encode_truecolor(rgb: np.ndarray, vmax: float, fetch_nodata: float) -> np.ndarray:
     """Linear stretch of reflectance 0..vmax to 1..255 (uint8); 0 marks nodata."""
     valid = (rgb != fetch_nodata).all(axis=0)
@@ -74,6 +93,8 @@ def build_ndvi(year: int) -> LayerRecord:
     img = seasonal_composite(aoi_geometry(), year, season)
     arr = download(img, grid, ["NDVI", "n_obs"], dtype="float32", nodata=FETCH_NODATA, workers=8)
     out = encode_ndvi(arr[0], arr[1], FETCH_NODATA)
+    min_obs = int(cfg["validation"]["low_confidence_min_obs"])
+    stats = obs_stats(out[1], aoi_mask(grid.transform, grid.height, grid.width, crs), min_obs)
     rel = f"m01/s2_ndvi_summer_{year}.tif"
     dest = write_cog(
         out,
@@ -106,6 +127,7 @@ def build_ndvi(year: int) -> LayerRecord:
             "label_min": "0",
             "label_max": "1",
             "temporal": "yearly",
+            **stats,
         },
         year=year,
         date_start=start,
@@ -125,8 +147,16 @@ def build_truecolor() -> LayerRecord:
     aoi = load_pilot_aoi()
     grid = grid_for(aoi, crs, float(pre["truecolor_scale_m"]))
     img: ee.Image = seasonal_composite(aoi_geometry(), year, season)
-    arr = download(img, grid, ["B4", "B3", "B2"], dtype="float32", nodata=FETCH_NODATA, workers=8)
-    rgb = encode_truecolor(arr, vmax, FETCH_NODATA)
+    rgb = download(
+        img,
+        grid,
+        ["B4", "B3", "B2"],
+        dtype="uint8",
+        nodata=FETCH_NODATA,
+        workers=8,
+        encode=lambda chunk: encode_truecolor(chunk, vmax, FETCH_NODATA),
+        out_fill=0,
+    )
     rel = f"m01/s2_truecolor_{season.name}_{year}.tif"
     dest = write_cog(
         rgb,

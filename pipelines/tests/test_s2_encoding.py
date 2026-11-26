@@ -36,3 +36,13 @@ def test_encode_truecolor_stretch() -> None:
     assert out[:, 0, 0].tolist() == [1, 128, 1]
     assert out[:, 0, 1].tolist() == [255, 255, 1]
     assert out[:, 0, 2].tolist() == [0, 0, 0]  # any band nodata -> transparent
+
+
+def test_obs_stats_low_confidence_share() -> None:
+    from pipelines.layers.s2_layers import obs_stats
+
+    n_obs = np.array([[0, 1, 2, 3], [4, 5, 6, 7]], dtype=np.int16)
+    inside = np.array([[True, True, True, True], [False, False, True, True]])
+    stats = obs_stats(n_obs, inside, 3)
+    assert stats["low_obs_share"] == 0.5  # 0, 1, 2 of {0,1,2,3,6,7}
+    assert stats["n_obs_median"] == 2.5

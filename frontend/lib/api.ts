@@ -151,10 +151,28 @@ export const LayerSchema = z.object({
       bidx: z.number().optional(),
       label_min: z.string().optional(),
       label_max: z.string().optional(),
+      source: z.string().optional(),
+      low_obs_share: z.number().optional(),
+      n_obs_median: z.number().optional(),
+      min_obs: z.number().optional(),
+      calibration: z
+        .object({ holdout_rmse: z.number().optional(), holdout_bias: z.number().optional() })
+        .passthrough()
+        .optional(),
     })
     .passthrough(),
 });
 export type MapLayer = z.infer<typeof LayerSchema>;
+
+export const FireSummarySchema = z.object({
+  total: z.number(),
+  by_year: z.record(z.string(), z.object({ all: z.number(), forest: z.number() })),
+  sources: z.array(z.string()),
+  first: z.string().nullable(),
+  last: z.string().nullable(),
+  in_forest_method: z.string(),
+});
+export type FireSummary = z.infer<typeof FireSummarySchema>;
 
 export const ApiErrorSchema = z.object({
   code: z.string(),
@@ -215,6 +233,7 @@ export const api = {
       body: JSON.stringify({ admin_unit: adminUnitId }),
     }),
   layers: (signal?: AbortSignal) => request("/layers", z.array(LayerSchema), { signal }),
+  fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
   sources: (signal?: AbortSignal) =>
     request("/sources", z.object({ sources: z.array(SourceSchema) }), { signal }),
   glossary: (signal?: AbortSignal) =>

@@ -14,6 +14,7 @@ export const queryKeys = {
   search: (q: string) => ["admin-search", q] as const,
   sources: ["sources"] as const,
   layers: ["layers"] as const,
+  fireSummary: ["fire-summary"] as const,
   glossary: ["glossary"] as const,
 };
 
@@ -70,6 +71,13 @@ export function useSelectAdminUnit() {
 
 export function useLayers() {
   return useQuery({ queryKey: queryKeys.layers, queryFn: ({ signal }) => api.layers(signal) });
+}
+
+export function useFireSummary() {
+  return useQuery({
+    queryKey: queryKeys.fireSummary,
+    queryFn: ({ signal }) => api.fireSummary(signal),
+  });
 }
 
 export function useSources() {

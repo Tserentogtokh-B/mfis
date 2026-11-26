@@ -11,9 +11,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MapLayer } from "@/lib/api";
 import { MODULE_CATALOG, RAMPS } from "@/lib/catalog";
 import { AOI_STYLE, sampleRamp } from "@/lib/palettes";
+import { formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
-import { useLayers } from "@/lib/queries";
+import { useFireSummary, useLayers } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
+import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
 
 function ModuleNumber({ id, className }: { id: string; className?: string }) {
@@ -35,9 +37,38 @@ export const BASE_LAYERS = [
   { slug: "hillshade", swatch: "bg-gradient-to-r from-zinc-700 via-zinc-300 to-zinc-500" },
 ] as const;
 
+export const FIRES_SLUG = "active-fires";
+
+/** FIRMS detections for the selected year, with method note and attribution. */
+function FiresDetail() {
+  const t = useTranslations();
+  const locale = useAppLocale();
+  const year = useDashboard((s) => s.year);
+  const summary = useFireSummary();
+  const counts = summary.data?.by_year[String(year)];
+  return (
+    <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
+      <p className="font-medium tabular-nums">
+        {counts
+          ? t("legend.firesYear", {
+              year,
+              all: formatNumber(counts.all, locale),
+              forest: formatNumber(counts.forest, locale),
+            })
+          : t("legend.firesNone", { year })}
+      </p>
+      <p className="text-muted-foreground leading-snug">{t("legend.firmsNote")}</p>
+      <p className="text-muted-foreground border-t pt-1.5 leading-snug">
+        © NASA FIRMS (LANCE / EOSDIS) · {summary.data?.sources.join(", ")}
+      </p>
+    </div>
+  );
+}
+
 /** Legend, time filter and attribution for a switched-on layer (§4.3, §6.4). */
 function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[] }) {
   const t = useTranslations();
+  const locale = useAppLocale();
   const year = useDashboard((s) => s.year);
   if (!layer) {
     return (
@@ -71,6 +102,28 @@ function LayerDetail({ layer, years }: { layer: MapLayer | null; years: number[]
       {legend.temporal === "yearly" && layer.year !== null && (
         <p className="font-medium">{t("legend.yearShown", { year: layer.year })}</p>
       )}
+      {legend.source === "landsat8_harmonized" && (
+        <p className="border-warning/40 bg-warning/10 rounded-md border px-2 py-1.5 leading-snug" role="note">
+          {t("legend.landsatFill")}
+          {legend.calibration?.holdout_rmse !== undefined && (
+            <>
+              {" "}
+              {t("legend.calibrationSkill", {
+                rmse: formatNumber(legend.calibration.holdout_rmse, locale, 3),
+              })}
+            </>
+          )}
+        </p>
+      )}
+      {legend.low_obs_share !== undefined && (
+        <p className="tabular-nums">
+          <span className="hatch-low-confidence mr-1.5 inline-block size-2.5 rounded-[2px] align-middle ring-1 ring-black/10" aria-hidden />
+          {t("legend.lowObsShare", {
+            share: formatPercent(legend.low_obs_share, locale),
+            min: legend.min_obs ?? 3,
+          })}
+        </p>
+      )}
       {layer.slug === "ndvi-summer" && (
         <p className="text-muted-foreground leading-snug">
           {t("legend.ndviNote")} {t("legend.lowObs")}
@@ -97,6 +150,8 @@ export function LayerPanelContent() {
   const active = useDashboard((s) => s.activeLayers);
   const toggleLayer = useDashboard((s) => s.toggleLayer);
   const layers = useLayers();
+  const fireSummary = useFireSummary();
+  const firesReady = (fireSummary.data?.total ?? 0) > 0;
   const year = useDashboard((s) => s.year);
   const available = groupBySlug(layers.data ?? []);
 
@@ -159,7 +214,9 @@ export function LayerPanelContent() {
       </section>
 
       {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => {
-        const ready = module.layers.some((l) => available.has(l.slug));
+        const ready = module.layers.some(
+          (l) => available.has(l.slug) || (l.slug === FIRES_SLUG && firesReady),
+        );
         return (
           <section key={module.id} aria-labelledby={`mod-${module.id}`} className="flex flex-col gap-1">
             <h3 id={`mod-${module.id}`} className="flex items-center gap-2 px-1 pb-1 text-[13px] font-semibold">
@@ -187,7 +244,8 @@ export function LayerPanelContent() {
                     </span>
                   </>
                 );
-                if (!records) {
+                const isFires = spec.slug === FIRES_SLUG;
+                if (!records && !(isFires && firesReady)) {
                   return (
                     <li key={spec.slug}>
                       <Tooltip>
@@ -213,7 +271,12 @@ export function LayerPanelContent() {
                       {label}
                       <Switch checked={on} onCheckedChange={() => toggleLayer(spec.slug)} aria-label={name} />
                     </label>
-                    {on && <LayerDetail layer={choice.layer} years={choice.years} />}
+                    {on &&
+                      (isFires ? (
+                        <FiresDetail />
+                      ) : (
+                        <LayerDetail layer={choice.layer} years={choice.years} />
+                      ))}
                   </li>
                 );
               })}

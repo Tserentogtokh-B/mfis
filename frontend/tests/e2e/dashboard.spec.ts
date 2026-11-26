@@ -77,3 +77,13 @@ test("NDVI shows only the selected year and says when a year has no data", async
   await page.keyboard.press("Home");
   await expect(page.getByRole("status").filter({ hasText: "2001 онд өгөгдөл байхгүй" })).toBeVisible();
 });
+
+test("active fires list the selected year's detections (when loaded)", async ({ page, request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
+  const summary = (await (await request.get(`${api}/fires/summary`)).json()) as { total: number };
+  test.skip(summary.total === 0, "FIRMS detections not loaded in this environment");
+  await page.goto("/mn");
+  await page.getByRole("switch", { name: "Идэвхтэй гал (FIRMS)" }).click();
+  await expect(page.getByText(/2025 он: .* илрэл|2025 онд илрэл бүртгэгдээгүй/)).toBeVisible();
+  await expect(page.getByText(/NASA FIRMS \(LANCE \/ EOSDIS\)/).first()).toBeVisible();
+});
