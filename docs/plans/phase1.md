@@ -8,8 +8,8 @@
 | 1a | Hansen v1.13 `lossyear`, `treecover2000` → AOI-р тайрах → EPSG:32649 COG → `layer` бүртгэл → самбарт «Ой хорогдсон он» (оны гулсуураар шүүнэ) | шаардлагагүй (HTTP tile) | ✔ 2026-11-26 |
 | 1b | Copernicus DEM GLO-30 → өндөр, налуу, хараас, hillshade COG | GEE | ✔ 2026-11-26 (`GLO30_2024_1`; хуучин `GLO30`-тай AOI дотор 0 пикселийн зөрүү) |
 | 1c | Sentinel-2 улирлын медиан композит (CS+ ≥ 0.6, `n_obs`), индексүүд; зуны NDVI 2019–2025 (30 м), бодит өнгө 2025 (10 м) | **GEE** | ✔ 2026-11-26 — 2017–2018-ийг Landsat 8-аар нөхсөн (тааруулалт eq. 1.7, holdout RMSE 0.061) |
-| 1d | FIRMS VIIRS NOAA-20/21 (NRT + SP архив) → `fire_event` (ойн маскаар `in_forest`) | **FIRMS MAP_KEY** | таны түлхүүр хэрэгтэй |
-| 1e | ERA5-Land цаг тутмын (04:00 UTC) → өдрийн FWI оролт | **GEE** | ✔ хандалт бэлэн, дараагийн ажил |
+| 1d | FIRMS VIIRS NOAA-20/21 (NRT + SP архив) → `fire_event` (ойн маскаар `in_forest`) | **FIRMS MAP_KEY** | ✔ код бэлэн; татан авалт явж байна |
+| 1e | ERA5-Land цаг тутмын (04:00 UTC) → өдрийн FWI оролт | **GEE** | ✔ 2026-11-26 — `fwi_daily.nc` 2011-10 – 2026-11 (хавар/намрын оргил шалгагдсан) |
 | 1f | Давтагдах чадвар: кэш, checksum manifest (sha256 ижил гарсныг шалгасан) | — | ✔ 1a-д |
 
 Шалгалт: `pytest` (tile нэрлэлт, тайралт, COG валид — `rio cogeo validate`), TiTiler `/cog/info`,
