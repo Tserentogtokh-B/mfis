@@ -44,6 +44,11 @@ firms:                          # phase 1d ingest (NASA FIRMS area API)
   quota_fraction: 0.7           # pause above 70 % of 5,000 transactions / 10 min (a 5-day request ~8)
   workers: 4                    # concurrent requests
 
+fwi:                            # phase 1e: ERA5-Land noon inputs -> CFFWIS (§7.4)
+  first_date: "2011-10-01"      # start-up period before the 2012 training years
+  last_date: "2026-11-15"       # ERA5-Land latency ~5 days (latest hour seen 2026-11-20)
+  bbox_buffer_deg: 0.2
+
 landsat:                        # gap filling of S2 NDVI for 2017-2018 (phase 1c)
   collection: LANDSAT/LC08/C02/T1_L2   # OLI only: one sensor for calibration and filling
   sr_scale: 0.0000275                  # USGS Collection 2 Level-2 surface reflectance
