@@ -73,7 +73,10 @@ npm test
 $env:PW_CHANNEL = "msedge"; npm run test:e2e   # Windows: гарын үсэгтэй Edge
 ```
 
-Git hook: `uvx pre-commit install`.
+Git hook: `uvx pre-commit install`. Windows Application Control заримдаа `check-json`,
+`detect-private-key` hook-ийн Python орчныг хаадаг; тэр үед
+`$env:SKIP = "check-json,detect-private-key"; git commit ...` — эдгээр шалгалт CI-д (Linux)
+заавал ажилладаг.
 
 ### Frontend-ийг хост дээр хурдан хөгжүүлэх
 
