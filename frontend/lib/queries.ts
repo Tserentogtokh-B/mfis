@@ -99,6 +99,7 @@ const KNOWN_ERRORS = new Set([
   "aoi_invalid_geojson",
   "aoi_bad_coordinates",
   "aoi_empty",
+  "reference_not_loaded",
 ]);
 
 /** Human label for a dataset slug; unknown slugs are shown as-is (never a missing-key error). */

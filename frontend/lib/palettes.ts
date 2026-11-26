@@ -127,6 +127,9 @@ export function sampleRamp(stops: readonly string[], n: number): string[] {
  * TiTiler discrete colormap ({value: [r, g, b, a]}) for integer classes `min..max`.
  * Values above `visibleMax` are fully transparent (used to filter loss years by the timeline).
  */
+/** Outline of a reference-sample square on imagery (high contrast on forest and steppe). */
+export const REFERENCE_SQUARE = { line: "#FDE047", halo: "#111827" } as const;
+
 /** Pixels flagged as low confidence (§6.3, §9.4): grey overlay drawn above class layers. */
 export const LOW_CONFIDENCE = { color: "#52525B", opacity: 0.55 } as const;
 

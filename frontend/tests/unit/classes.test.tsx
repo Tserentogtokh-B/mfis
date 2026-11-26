@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { lowConfidenceUrl, tileUrl } from "@/components/map/raster-layers";
-import { MarkdownLite, formatValidation } from "@/components/panels/model-brief";
+import { MarkdownLite, formatValidation } from "@/components/panels/model-brief-utils";
 import type { MapLayer } from "@/lib/api";
 import { CLASS_LEGENDS } from "@/lib/catalog";
 import { DNBR_SEVERITY, FOREST_MASK, classColormap } from "@/lib/palettes";

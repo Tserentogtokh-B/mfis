@@ -52,7 +52,14 @@ class ZonalStat(models.Model):
 
 
 class ReferenceSample(models.Model):
-    """Interpreted reference point for training/validation (§8: never mixed with training)."""
+    """Reference point for map validation (§7.8, §8: never mixed with training labels).
+
+    Rows are loaded from the pipelines design (``manage.py load_reference_sample``). The map
+    class of a sample is deliberately **not** stored here: interpreters label blind and the
+    accuracy is compiled in ``pipelines/validation/m01_accuracy.py`` from ``key.csv``.
+    ``label`` holds the final (agreed or consensus) label once known; per-interpreter answers
+    live in :class:`ReferenceLabel`.
+    """
 
     class Split(models.TextChoices):
         TRAIN = "train", "train"
@@ -60,16 +67,54 @@ class ReferenceSample(models.Model):
         TEST = "test", "test"
 
     module = models.CharField(max_length=4, choices=MODULE_CHOICES, db_index=True)
-    label = models.CharField(max_length=64)
+    sample_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
+    label = models.CharField(max_length=64, blank=True, default="")
     year = models.PositiveSmallIntegerField(null=True, blank=True)
-    interpreter = models.CharField(max_length=64)
+    interpreter = models.CharField(max_length=64, blank=True, default="")
     split = models.CharField(max_length=8, choices=Split.choices)
     block_id = models.CharField(max_length=32, db_index=True)
     geom = models.PointField(srid=4326)
+    footprint = models.PolygonField(srid=4326, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "reference_sample"
+        ordering = ("sample_id",)
+
+    def __str__(self) -> str:
+        return self.sample_id or f"reference #{self.pk}"
+
+
+class ReferenceLabel(models.Model):
+    """One interpreter's blind answer for one reference sample (docs/reference_protocol.md)."""
+
+    class Interpreter(models.TextChoices):
+        A = "a", "A"
+        B = "b", "B"
+
+    class Value(models.TextChoices):
+        FOREST = "1", "forest"
+        NON_FOREST = "0", "non-forest"
+        UNKNOWN = "x", "not interpretable"
+
+    sample = models.ForeignKey(ReferenceSample, on_delete=models.CASCADE, related_name="labels")
+    interpreter = models.CharField(max_length=1, choices=Interpreter.choices)
+    label = models.CharField(max_length=1, choices=Value.choices)
+    tree_cover_pct = models.PositiveSmallIntegerField(null=True, blank=True)
+    imagery = models.CharField(max_length=120, blank=True, default="")
+    notes = models.CharField(max_length=500, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "reference_label"
+        constraints = (
+            models.UniqueConstraint(
+                fields=("sample", "interpreter"), name="reference_label_one_per_interpreter"
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.sample_id}/{self.interpreter}: {self.label}"
 
 
 class ModelRegistry(models.Model):

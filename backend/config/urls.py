@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.analysis.reference import ReferenceLabelView, ReferenceSampleListView
 from apps.analysis.views import AoiSummaryView, ModelCardView
 from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
 from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
@@ -24,6 +25,16 @@ api_v1 = [
     path("fires", FireListView.as_view(), name="fires"),
     path("fires/summary", FireSummaryView.as_view(), name="fires-summary"),
     path("models/<str:module>/card", ModelCardView.as_view(), name="model-card"),
+    path(
+        "reference/<str:module>/samples",
+        ReferenceSampleListView.as_view(),
+        name="reference-samples",
+    ),
+    path(
+        "reference/<str:module>/samples/<str:sample_id>/labels/<str:interpreter>",
+        ReferenceLabelView.as_view(),
+        name="reference-label",
+    ),
 ]
 
 urlpatterns = [

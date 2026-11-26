@@ -234,7 +234,8 @@
     "sources": "Sources",
     "glossary": "Glossary",
     "api": "API docs",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "reference": "Label the reference sample"
   },
   "sourcesPage": {
     "title": "Sources and licences",
@@ -268,7 +269,8 @@
     "aoi_invalid_geojson": "The GeoJSON is not valid.",
     "aoi_bad_coordinates": "Coordinates must be WGS84 longitude/latitude degrees.",
     "aoi_empty": "No area remains after repairing the polygon.",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "reference_not_loaded": "The reference sample is not loaded yet. The maintainer runs `manage.py load_reference_sample`."
   },
   "notFound": {
     "title": "Page not found",
@@ -305,5 +307,55 @@
   },
   "metricKeys": {
     "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)"
+  },
+  "reference": {
+    "title": "Reference sample labelling — forest / non-forest",
+    "back": "Back to dashboard",
+    "interpreter": "Interpreter",
+    "interpreterA": "Interpreter A",
+    "interpreterB": "Interpreter B",
+    "chooseTitle": "Which interpreter are you?",
+    "chooseHint": "Two people label independently. One picks A, the other B; neither sees the other's answers nor the model's prediction. The choice is remembered in this browser.",
+    "loading": "Loading the sample…",
+    "loadError": "Could not load the sample: {reason}",
+    "saveError": "Could not save: {reason}",
+    "allDone": "Every sample is labelled. Thank you!",
+    "mapLabel": "30 m square of sample {id}",
+    "basemap": "Basemap",
+    "basemapS2": "Sentinel-2 2025 (10 m)",
+    "basemapOsm": "Map",
+    "panel": "Labelling panel",
+    "progress": "You have labelled",
+    "question": "Was this yellow 30 × 30 m square forest in summer 2025?",
+    "answer": {
+      "1": "Forest",
+      "0": "Non-forest",
+      "x": "Unknown"
+    },
+    "criteria": "Forest: living tree canopy ≥ 10% inside the square, part of a wooded area larger than 0.5 ha. Burned, cut or without living trees is “Non-forest”. Without clear imagery choose “Unknown” — do not guess.",
+    "cover": "Canopy cover (optional)",
+    "imagery": "Imagery used and date",
+    "imageryPlaceholder": "e.g. Google Earth 2023-07",
+    "notes": "Notes",
+    "notesPlaceholder": "burned, forest edge, sparse larch…",
+    "highres": "High-resolution imagery",
+    "highresHint": "Sentinel-2 (10 m) shows the general picture. To see individual crowns, open Google Earth (historical imagery via the clock) or Google Maps satellite in a new window.",
+    "navigation": "Move between samples",
+    "prev": "Previous",
+    "next": "Next",
+    "nextOpen": "Next unlabelled",
+    "undo": "Clear answer",
+    "overview": "All samples",
+    "jump": "Sample number",
+    "go": "Go",
+    "legend": {
+      "1": "Forest",
+      "0": "Non-forest",
+      "x": "Unknown",
+      "none": "Not labelled"
+    },
+    "keys": "Keys: 1 forest, 0 non-forest, X unknown, ← → move",
+    "blind": "Model prediction hidden",
+    "open": "Label the reference sample"
   }
 }

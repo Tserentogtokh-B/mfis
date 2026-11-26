@@ -224,6 +224,50 @@ export const FireSummarySchema = z.object({
 });
 export type FireSummary = z.infer<typeof FireSummarySchema>;
 
+export const ReferenceAnswerSchema = z.enum(["0", "1", "x"]);
+export type ReferenceAnswer = z.infer<typeof ReferenceAnswerSchema>;
+
+export const ReferenceSampleSchema = z.object({
+  sample_id: z.string(),
+  lon: z.number(),
+  lat: z.number(),
+  footprint: z.array(z.tuple([z.number(), z.number()])).nullable(),
+  label: ReferenceAnswerSchema.nullable(),
+  tree_cover_pct: z.number().nullable(),
+  imagery: z.string(),
+  notes: z.string(),
+  updated_at: z.string().nullable(),
+});
+export type ReferenceSample = z.infer<typeof ReferenceSampleSchema>;
+
+const ProgressSchema = z.object({ a: z.number(), b: z.number() });
+
+export const ReferenceSetSchema = z.object({
+  module: z.string(),
+  year: z.number().nullable(),
+  interpreter: z.enum(["a", "b"]),
+  total: z.number(),
+  progress: ProgressSchema,
+  samples: z.array(ReferenceSampleSchema),
+});
+export type ReferenceSet = z.infer<typeof ReferenceSetSchema>;
+
+export const SavedLabelSchema = ReferenceSampleSchema.pick({
+  sample_id: true,
+  label: true,
+  tree_cover_pct: true,
+  imagery: true,
+  notes: true,
+  updated_at: true,
+}).extend({ progress: ProgressSchema });
+
+export type LabelInput = {
+  label: ReferenceAnswer;
+  tree_cover_pct: number | null;
+  imagery: string;
+  notes: string;
+};
+
 export const ApiErrorSchema = z.object({
   code: z.string(),
   detail: z.unknown(),
@@ -241,6 +285,16 @@ export class ApiError extends Error {
     super(`API ${status}: ${code}`);
     this.name = "ApiError";
   }
+}
+
+async function requestNoContent(path: string, init: RequestInit): Promise<void> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new ApiError(0, "network_error");
+  }
+  if (!resp.ok) throw new ApiError(resp.status, resp.status === 404 ? "not_found" : "server_error");
 }
 
 async function request<T>(
@@ -284,6 +338,21 @@ export const api = {
     }),
   layers: (signal?: AbortSignal) => request("/layers", z.array(LayerSchema), { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
+  referenceSamples: (module: string, interpreter: "a" | "b", signal?: AbortSignal) =>
+    request(`/reference/${module}/samples?interpreter=${interpreter}`, ReferenceSetSchema, {
+      signal,
+    }),
+  saveReferenceLabel: (module: string, sampleId: string, interpreter: "a" | "b", body: LabelInput) =>
+    request(
+      `/reference/${module}/samples/${encodeURIComponent(sampleId)}/labels/${interpreter}`,
+      SavedLabelSchema,
+      { method: "PUT", body: JSON.stringify(body) },
+    ),
+  clearReferenceLabel: (module: string, sampleId: string, interpreter: "a" | "b") =>
+    requestNoContent(
+      `/reference/${module}/samples/${encodeURIComponent(sampleId)}/labels/${interpreter}`,
+      { method: "DELETE" },
+    ),
   modelCard: (module: string, signal?: AbortSignal) =>
     request(`/models/${module}/card`, ModelCardSchema, { signal }),
   sources: (signal?: AbortSignal) =>

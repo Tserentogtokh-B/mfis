@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,81 +15,18 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type ModelBrief, type ValidationItem } from "@/lib/api";
-import { formatDate, formatNumber, formatPercent } from "@/lib/format";
+import { Link } from "@/i18n/navigation";
+import { MarkdownLite, formatCi, formatValidation } from "@/components/panels/model-brief-utils";
+import { api, type ModelBrief } from "@/lib/api";
+import { formatDate, formatNumber } from "@/lib/format";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
-import type { AppLocale } from "@/lib/format";
 
 const CONFIDENCE_STYLE: Record<ModelBrief["confidence"], string> = {
   high: "border-transparent bg-brand-soft text-brand",
   medium: "border-transparent bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   low: "hatch-low-confidence border-border text-foreground",
 };
-
-/** Accuracy-type keys are shares (shown as %), AUC-type keys are unitless scores. */
-function isShare(key: string): boolean {
-  return key.startsWith("oa") || key.startsWith("f1");
-}
-
-export function formatValidation(item: Pick<ValidationItem, "key" | "value">, locale: AppLocale): string {
-  return isShare(item.key) ? formatPercent(item.value, locale) : formatNumber(item.value, locale, 2);
-}
-
-function formatCi(item: ValidationItem, locale: AppLocale): string | null {
-  if (!item.ci95) return null;
-  const [lo, hi] = item.ci95;
-  return isShare(item.key)
-    ? `${formatPercent(lo, locale)}–${formatPercent(hi, locale)}`
-    : `${formatNumber(lo, locale, 2)}–${formatNumber(hi, locale, 2)}`;
-}
-
-/** Minimal Markdown (headings, bullets, paragraphs) for model cards served by the API. */
-export function MarkdownLite({ source }: { source: string }) {
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) {
-      blocks.push(
-        <ul key={`ul-${blocks.length}`} className="ml-4 list-disc space-y-1">
-          {list.map((li, i) => (
-            <li key={i}>{li}</li>
-          ))}
-        </ul>,
-      );
-      list = [];
-    }
-  };
-  for (const raw of source.split("\n")) {
-    const line = raw.trimEnd();
-    if (line.startsWith("- ")) {
-      list.push(line.slice(2));
-      continue;
-    }
-    if (line.startsWith("  ") && list.length) {
-      list[list.length - 1] += ` ${line.trim()}`;
-      continue;
-    }
-    flush();
-    if (line.startsWith("## ")) {
-      blocks.push(
-        <h3 key={blocks.length} className="mt-3 text-sm font-semibold">
-          {line.slice(3)}
-        </h3>,
-      );
-    } else if (line.startsWith("# ")) {
-      // The dialog title already names the model.
-    } else if (line.trim()) {
-      blocks.push(
-        <p key={blocks.length} className="leading-relaxed">
-          {line}
-        </p>,
-      );
-    }
-  }
-  flush();
-  return <div className="flex flex-col gap-1.5 text-[13px]">{blocks}</div>;
-}
 
 function ModelCardDialog({ module, title }: { module: string; title: string }) {
   const t = useTranslations("model");
@@ -180,12 +116,20 @@ export function ModelBriefBlock({ module, brief }: { module: string; brief: Mode
         </p>
       )}
       {brief.reference_sample && brief.reference_sample.planned > 0 && (
-        <p className="tabular-nums">
-          {t("model.reference", {
-            labelled: formatNumber(brief.reference_sample.labelled, locale),
-            planned: formatNumber(brief.reference_sample.planned, locale),
-          })}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="tabular-nums">
+            {t("model.reference", {
+              labelled: formatNumber(brief.reference_sample.labelled, locale),
+              planned: formatNumber(brief.reference_sample.planned, locale),
+            })}
+          </p>
+          <Link
+            href="/reference"
+            className="text-brand text-xs font-medium underline-offset-4 hover:underline"
+          >
+            {t("reference.open")} →
+          </Link>
+        </div>
       )}
       {!brief.map_published && (
         <p className="border-warning/40 bg-warning/10 rounded-md border px-2 py-1.5 leading-snug" role="note">

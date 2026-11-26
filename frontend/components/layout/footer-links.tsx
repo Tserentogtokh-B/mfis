@@ -21,6 +21,9 @@ export function FooterLinks({ className }: { className?: string }) {
         <Link href="/glossary" className="hover:text-foreground underline-offset-4 hover:underline">
           {t("glossary")}
         </Link>
+        <Link href="/reference" className="hover:text-foreground underline-offset-4 hover:underline">
+          {t("reference")}
+        </Link>
         <a
           href={API_DOCS}
           target="_blank"
