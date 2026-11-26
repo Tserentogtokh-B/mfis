@@ -185,11 +185,14 @@ datasets:
   osm:
     title: OpenStreetMap (Geofabrik Mongolia extract)
     provider: OpenStreetMap contributors
-    http: https://download.geofabrik.de/asia/mongolia-latest.osm.pbf
+    # Dated "free" shapefile extract (pinned; -latest redirects here on 2026-11-26, 140 MB).
+    http: https://download.geofabrik.de/asia/mongolia-261125-free.shp.zip
+    version: "2026-11-25"
     modules: [m03, m05, basemap]
     license: ODbL 1.0
     attribution: "© OpenStreetMap contributors (ODbL)."
-    verified: false
+    verified: true
+    verified_on: "2026-11-26"
 
   geoboundaries_mng:
     title: geoBoundaries Mongolia ADM0-ADM2 (gbOpen)

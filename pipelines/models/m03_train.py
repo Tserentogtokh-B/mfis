@@ -1,0 +1,422 @@
+"""Module 03 fire susceptibility: XGBoost, event-level CV, calibration, holdout (§7.4, §8).
+
+1. Samples from ``m03_samples``: MODIS burned forest 2001-2023 (training) and VIIRS forest
+   detections 2024-2026 (temporal holdout), each with 1:3 random forest negatives per year.
+2. Candidate designs (feature set x sample weighting, ``m03_risk.candidates``) are compared by
+   **leave-one-fire-year-out** ROC-AUC on training years only: a fire year is one or a few
+   events, so this measures transfer to an unseen event. 10 km block CV is also reported, but
+   pixels of one fire fall into several blocks, so it is optimistic (docs/methods.md 3.1).
+3. The best candidate's leave-one-year-out scores fit the isotonic calibration; the final
+   model is trained on all training years and evaluated once on the holdout: ROC-AUC, PR-AUC,
+   Brier with bootstrap 95 % CIs, calibration curve (§8 target AUC >= 0.80).
+4. SHAP (TreeExplainer) global mean |SHAP| and partial dependence of the top 3 features.
+5. Writes ``data/reference/m03/metrics.json``, ``docs/model_cards/m03.md``, the model bundle
+   ``data/models/m03_xgb_susceptibility_v2.joblib`` and the registry entry.
+
+Calibrated probabilities refer to the 1:3 case-control design (prevalence 0.25): they rank
+locations (relative susceptibility), not an absolute annual probability.
+
+Usage::
+
+    python -m pipelines.models.m03_train
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+import shap
+from sklearn.calibration import calibration_curve
+from sklearn.inspection import partial_dependence
+from sklearn.isotonic import IsotonicRegression
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+from sklearn.model_selection import GroupKFold
+from xgboost import XGBClassifier
+
+from pipelines.common.config import REPO_ROOT, data_dir, load_config, reference_dir
+from pipelines.gee.session import initialize
+from pipelines.models import registry
+from pipelines.models.m01_train import git_commit
+from pipelines.models.m03_features import CLIMATE, FEATURES, LABELS_MN
+from pipelines.models.m03_samples import build as build_samples
+from pipelines.validation.m01_accuracy import confidence_level
+
+log = logging.getLogger("m03_train")
+
+MODEL_NAME = "m03_xgb_susceptibility"
+MODEL_VERSION = "v2"
+
+FEATURE_SETS = {
+    "all": FEATURES,
+    "no_climatology": [f for f in FEATURES if f not in CLIMATE],
+}
+
+
+def make_model(params: dict[str, Any], seed: int) -> XGBClassifier:
+    """XGBoost binary:logistic with the configured hyper-parameters (§7.4)."""
+    return XGBClassifier(
+        objective="binary:logistic",
+        eval_metric="logloss",
+        tree_method="hist",
+        random_state=seed,
+        n_jobs=-1,
+        **params,
+    )
+
+
+def scores(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
+    """ROC-AUC, PR-AUC (average precision) and Brier score."""
+    return {
+        "roc_auc": float(roc_auc_score(y, p)),
+        "pr_auc": float(average_precision_score(y, p)),
+        "brier": float(brier_score_loss(y, p)),
+    }
+
+
+def bootstrap_ci(y: np.ndarray, p: np.ndarray, n: int, seed: int) -> dict[str, list[float]]:
+    """Percentile 95 % CIs of :func:`scores` from ``n`` resamples (both classes kept)."""
+    rng = np.random.default_rng(seed)
+    pos = np.flatnonzero(y == 1)
+    neg = np.flatnonzero(y == 0)
+    draws: dict[str, list[float]] = {"roc_auc": [], "pr_auc": [], "brier": []}
+    for _ in range(n):
+        idx = np.concatenate([rng.choice(pos, pos.size), rng.choice(neg, neg.size)])
+        for k, v in scores(y[idx], p[idx]).items():
+            draws[k].append(v)
+    return {
+        k: [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))] for k, v in draws.items()
+    }
+
+
+def sample_weights(years: pd.Series, mode: str) -> np.ndarray:
+    """``none`` = 1; ``year_balanced`` = every year carries the same total weight (mean 1)."""
+    if mode == "none":
+        return np.ones(len(years))
+    if mode != "year_balanced":
+        msg = f"unknown weighting {mode!r}"
+        raise ValueError(msg)
+    w = 1.0 / years.map(years.value_counts()).to_numpy(dtype=float)
+    return w / w.mean()
+
+
+def leave_year_out(
+    df: pd.DataFrame,
+    feats: list[str],
+    weighting: str,
+    eval_years: list[int],
+    params: dict[str, Any],
+    seed: int,
+) -> tuple[dict[str, float], np.ndarray]:
+    """Per-year ROC-AUC with each eval year held out, and the out-of-year scores (NaN else)."""
+    oof = np.full(len(df), np.nan)
+    aucs: dict[str, float] = {}
+    for year in eval_years:
+        held = (df["year"] == year).to_numpy()
+        fit = df[~held]
+        model = make_model(params, seed).fit(
+            fit[feats], fit["label"], sample_weight=sample_weights(fit["year"], weighting)
+        )
+        oof[held] = model.predict_proba(df.loc[held, feats])[:, 1]
+        aucs[str(year)] = float(roc_auc_score(df.loc[held, "label"], oof[held]))
+    return aucs, oof
+
+
+def block_cv_auc(
+    df: pd.DataFrame, feats: list[str], weighting: str, params: dict[str, Any], seed: int, k: int
+) -> float:
+    """Pooled out-of-fold ROC-AUC with 10 km block ``GroupKFold`` (optimistic, module doc)."""
+    oof = np.zeros(len(df))
+    w = sample_weights(df["year"], weighting)
+    x, y = df[feats].to_numpy(), df["label"].to_numpy()
+    for tr, te in GroupKFold(n_splits=k).split(x, y, df["block_id"]):
+        model = make_model(params, seed).fit(x[tr], y[tr], sample_weight=w[tr])
+        oof[te] = model.predict_proba(x[te])[:, 1]
+    return float(roc_auc_score(y, oof))
+
+
+def shap_summary(model: XGBClassifier, x: pd.DataFrame) -> list[dict[str, Any]]:
+    """Global mean |SHAP| per feature (log-odds units), sorted descending."""
+    values = shap.TreeExplainer(model).shap_values(x)
+    mean_abs = np.abs(np.asarray(values)).mean(axis=0)
+    order = np.argsort(mean_abs)[::-1]
+    feats = list(x.columns)
+    return [
+        {
+            "feature": feats[i],
+            "label_mn": LABELS_MN[feats[i]],
+            "mean_abs_shap": round(float(mean_abs[i]), 4),
+        }
+        for i in order
+    ]
+
+
+def pdp(model: XGBClassifier, x: pd.DataFrame, features: list[str]) -> dict[str, Any]:
+    """Partial dependence (raw probability) on a 20-point grid for ``features``."""
+    out: dict[str, Any] = {}
+    for f in features:
+        res = partial_dependence(model, x, [f], kind="average", grid_resolution=20)
+        out[f] = {
+            "grid": [round(float(v), 4) for v in res["grid_values"][0]],
+            "average": [round(float(v), 4) for v in res["average"][0]],
+        }
+    return out
+
+
+def _curve(y: np.ndarray, p: np.ndarray, bins: int) -> dict[str, list[float]]:
+    frac, mean = calibration_curve(y, p, n_bins=bins, strategy="quantile")
+    return {
+        "mean_predicted": [round(float(v), 4) for v in mean],
+        "fraction_positive": [round(float(v), 4) for v in frac],
+    }
+
+
+def select_candidate(
+    train_df: pd.DataFrame, mcfg: dict[str, Any], eval_years: list[int], seed: int
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Best (feature set, weighting) by mean leave-one-year-out AUC; all candidates' scores."""
+    params = dict(mcfg["xgb"])
+    candidates: list[dict[str, Any]] = []
+    for set_name in mcfg["candidates"]["feature_sets"]:
+        for weighting in mcfg["candidates"]["weighting"]:
+            feats = FEATURE_SETS[str(set_name)]
+            aucs, oof = leave_year_out(train_df, feats, str(weighting), eval_years, params, seed)
+            mean_auc = round(float(np.mean(list(aucs.values()))), 4)
+            log.info("%s / %s: leave-one-year-out AUC %.3f", set_name, weighting, mean_auc)
+            candidates.append(
+                {
+                    "feature_set": str(set_name),
+                    "weighting": str(weighting),
+                    "loyo_auc_mean": mean_auc,
+                    "loyo_auc_by_year": {k: round(v, 4) for k, v in aucs.items()},
+                    "oof": oof,
+                }
+            )
+    best = max(candidates, key=lambda c: float(c["loyo_auc_mean"]))
+    public = [{k: v for k, v in c.items() if k != "oof"} for c in candidates]
+    return best, public
+
+
+def train() -> dict[str, Any]:
+    """Select, calibrate, fit and evaluate the module 03 model."""
+    cfg = load_config()
+    mcfg = cfg["m03_risk"]
+    seed = int(cfg["validation"]["random_seed"])
+    folds = int(cfg["validation"]["cv_folds"])
+    params = dict(mcfg["xgb"])
+    df = build_samples().dropna(subset=FEATURES).reset_index(drop=True)
+    t0, t1 = (int(v) for v in mcfg["train_years"])
+    s0, s1 = (int(v) for v in mcfg["test_years"])
+    train_df = df[df["year"].between(t0, t1)].reset_index(drop=True)
+    test_df = df[df["year"].between(s0, s1)].reset_index(drop=True)
+    pos_per_year = train_df[train_df["label"] == 1].groupby("year").size()
+    min_pos = int(mcfg["min_positives_eval_year"])
+    eval_years = [int(y) for y, n in pos_per_year.items() if n >= min_pos]
+
+    best, candidates = select_candidate(train_df, mcfg, eval_years, seed)
+    feats = FEATURE_SETS[best["feature_set"]]
+    weighting = best["weighting"]
+    has = ~np.isnan(best["oof"])
+    y_oof = train_df["label"].to_numpy()[has]
+    oof = best["oof"][has]
+    calibrator = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0).fit(oof, y_oof)
+    model = make_model(params, seed).fit(
+        train_df[feats],
+        train_df["label"],
+        sample_weight=sample_weights(train_df["year"], weighting),
+    )
+    y_te = test_df["label"].to_numpy(dtype=int)
+    raw_te = model.predict_proba(test_df[feats])[:, 1]
+    cal_te = calibrator.predict(raw_te)
+    n_boot = int(mcfg["bootstrap_resamples"])
+    test_metrics = scores(y_te, cal_te)
+    importance = shap_summary(model, train_df[feats])
+    target = float(mcfg["target_auc"])
+    auc = test_metrics["roc_auc"]
+    report: dict[str, Any] = {
+        "model": MODEL_NAME,
+        "version": MODEL_VERSION,
+        "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "git_commit": git_commit(),
+        "random_seed": seed,
+        "features": feats,
+        "feature_set": best["feature_set"],
+        "weighting": weighting,
+        "xgb_params": params,
+        "samples": {
+            "train": {
+                "years": [t0, t1],
+                "label_source": "MODIS MCD64A1 burned area",
+                "positives": int(train_df["label"].sum()),
+                "negatives": int((train_df["label"] == 0).sum()),
+            },
+            "test": {
+                "years": [s0, s1],
+                "label_source": "VIIRS active fires (confidence n/h)",
+                "positives": int(y_te.sum()),
+                "negatives": int((y_te == 0).sum()),
+            },
+            "positives_per_year": {
+                str(k): int(v) for k, v in df[df["label"] == 1].groupby("year").size().items()
+            },
+        },
+        "selection": {
+            "criterion": "mean leave-one-fire-year-out ROC-AUC (training years only)",
+            "eval_years": eval_years,
+            "candidates": candidates,
+        },
+        "leave_year_out_train": {**scores(y_oof, oof), "by_year": best["loyo_auc_by_year"]},
+        "block_cv_train": {
+            "roc_auc": block_cv_auc(train_df, feats, weighting, params, seed, folds),
+            "folds": folds,
+            "block_km": 10,
+            "note": "optimistic: one fire spans several blocks",
+        },
+        "temporal_holdout": {
+            **test_metrics,
+            "raw_brier": float(brier_score_loss(y_te, raw_te)),
+            "ci95": bootstrap_ci(y_te, cal_te, n_boot, seed),
+            "bootstrap_resamples": n_boot,
+            "calibration_curve": _curve(y_te, cal_te, 5),
+        },
+        "oof_calibration_curve": _curve(y_oof, calibrator.predict(oof), 10),
+        "target_auc": target,
+        "meets_target": bool(auc >= target),
+        "confidence": confidence_level(auc, target, 0.05),
+        "shap_global": importance,
+        "pdp_top3": pdp(model, train_df[feats], [d["feature"] for d in importance[:3]]),
+    }
+    bundle_path = data_dir() / "models" / f"{MODEL_NAME}_{MODEL_VERSION}.joblib"
+    bundle_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"model": model, "calibrator": calibrator, "features": feats}, bundle_path)
+    out = reference_dir() / "m03"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    write_model_card(report)
+    register(report)
+    return report
+
+
+CONFIDENCE_MN = {"high": "Өндөр", "medium": "Дунд", "low": "Бага"}
+
+
+def _fmt_ci(ci: list[float]) -> str:
+    return f"{ci[0]:.3f}–{ci[1]:.3f}"
+
+
+def map_publishable(report: dict[str, Any]) -> bool:
+    """Publish the map only if the holdout AUC is significantly above chance (CI low > 0.5)."""
+    return float(report["temporal_holdout"]["ci95"]["roc_auc"][0]) > 0.5
+
+
+def write_model_card(report: dict[str, Any]) -> Path:
+    """docs/model_cards/m03.md (§9.4)."""
+    tr = report["samples"]["train"]
+    te = report["samples"]["test"]
+    loyo = report["leave_year_out_train"]
+    ho = report["temporal_holdout"]
+    ci = ho["ci95"]
+    verdict = "хангасан" if report["meets_target"] else "хангаагүй"
+    cands = "; ".join(
+        f"{c['feature_set']}/{c['weighting']} {c['loyo_auc_mean']:.3f}"
+        for c in report["selection"]["candidates"]
+    )
+    by_year = ", ".join(f"{y}: {v:.2f}" for y, v in loyo["by_year"].items())
+    lines = [
+        f"# Загварын карт — {report['model']} {report['version']}",
+        "",
+        "## Зорилго",
+        "Ойн түймрийн мэдрэмтгий байдал (модуль 03, §7.4): аль ойн хэсэгт түймэр гарах",
+        "магадлал харьцангуй өндөр вэ. Өдрийн адгийн анги = энэ анги × тухайн өдрийн FWI анги.",
+        "",
+        "## Өгөгдөл",
+        f"- Сургалт {tr['years'][0]}–{tr['years'][1]}: MODIS MCD64A1 шатсан ойн пиксел"
+        f" (~450 м нүдэнд жилд нэг, жилд ≤ 1,500) — {tr['positives']} эерэг,"
+        f" {tr['negatives']} сөрөг.",
+        f"- Шалгалт {te['years'][0]}–{te['years'][1]}: NASA FIRMS VIIRS (итгэл n/h), ойд, 375 м"
+        f" нүдэнд жилд нэг — {te['positives']} эерэг, {te['negatives']} сөрөг.",
+        "- Сөрөг: жил бүр 1:3, ойн пикселээс жигд санамсаргүй, тухайн жилийн шатсан талбай,"
+        " галын цэгээс ≥ 1 км.",
+        "- Ой: Hansen treecover2000 ≥ 10% ба тухайн оноос өмнө хорогдолгүй.",
+        "- Шинж: рельеф (GLO-30), Hansen модны бүрхэц 2000, OSM зам/суурин хүртэлх зай,",
+        "  ERA5-Land FWI/ISI/DC-ийн 4–7-р сарын олон жилийн дундаж (2012–2023), өмнөх зуны",
+        "  Landsat 5/7/8/9 NDVI/NDMI.",
+        f"- Seed {report['random_seed']}, git {report['git_commit']},"
+        f" сургасан {report['trained_at']}.",
+        "",
+        "## Арга",
+        "XGBoost (binary:logistic). Шинжийн багц, жинг сургалтын онуудын «нэг түймрийн оныг",
+        f"хасах» CV-ээр сонгосон: {cands} → {report['feature_set']}/{report['weighting']}.",
+        "Isotonic калибрацийг тэр CV-ийн out-of-year оноогоор тааруулсан.",
+        f"Параметр: {report['xgb_params']}.",
+        "",
+        "## Хэмжуур",
+        f"- Нэг оныг хасах CV (сургалт): ROC-AUC {loyo['roc_auc']:.3f} (он бүрээр: {by_year}).",
+        f"- 10 км блок CV (сургалт): ROC-AUC {report['block_cv_train']['roc_auc']:.3f} —"
+        " нэг түймэр олон блокт хуваагддаг тул хэт өөдрөг.",
+        f"- Цаг хугацааны holdout {te['years'][0]}–{te['years'][1]}: ROC-AUC {ho['roc_auc']:.3f}"
+        f" ({_fmt_ci(ci['roc_auc'])}), PR-AUC {ho['pr_auc']:.3f} ({_fmt_ci(ci['pr_auc'])}),"
+        f" Brier {ho['brier']:.3f} ({_fmt_ci(ci['brier'])}); 95% CI —"
+        f" {ho['bootstrap_resamples']} bootstrap.",
+        f"- §8 зорилт AUC ≥ {report['target_auc']:.2f}: {verdict}. Итгэлийн түвшин:"
+        f" {CONFIDENCE_MN[report['confidence']]}.",
+        "- Газрын зураг: "
+        + (
+            "нийтэлсэн (holdout AUC-ийн 95% CI-ийн доод хязгаар > 0.5)."
+            if map_publishable(report)
+            else "нийтлээгүй — holdout AUC-ийн 95% CI-ийн доод хязгаар 0.5-аас бага, өөрөөр"
+            " хэлбэл санамсаргүй таамаглалаас илүү гэж батлагдаагүй (шийдвэр дэмжихэд"
+            " төөрөгдүүлэх эрсдэлтэй)."
+        ),
+        "",
+        "## Хязгаарлалт",
+        "- Шалгалтын онуудад ойн түймэр цөөн (2025 онд нэг гол түймэр); CI өргөн.",
+        "- Сургалтын шошго (MODIS 500 м шатсан талбай) ба шалгалтын шошго (VIIRS идэвхтэй гал)",
+        "  өөр төрлийн; MODIS нь жижиг, газрын түймрийг алддаг, 500 м пиксел хэсэгчлэн шатсан",
+        "  байж болно.",
+        "- Калибрацилсан магадлал нь 1:3 загварын (25% давтамж) харьцангуй үнэлгээ; жилийн",
+        "  бодит магадлал биш; газрын зурагт 5 квантиль ангиар (Маш бага … Маш өндөр).",
+        "- Түймрийн байршил жил бүр өөр орчинд (2009, 2015 онд эсрэг хэв маяг) гарсан: энэ",
+        "  бүсийн статик шинж (рельеф, бүрхэц, хүртээмж) үйл явдал хооронд шилжихгүй байна.",
+        "- Ойн төрөл (зүйл) одоогоор шинж болоогүй (тооллогын өгөгдөл хүлээгдэж байна).",
+        "- v1 (зөвхөн VIIRS 2012–2023): нэг оныг хасах AUC ≈ 0.57, holdout AUC 0.34 — 2019 оны",
+        "  нэг том түймрийн байршлыг цээжилсэн тул ашиглаагүй.",
+        "",
+        "## Хэрэглэж болохгүй нөхцөл",
+        "- Нэг өдрийн түймрийн таамаг биш (тэр нь FWI-тэй хослуулсан адгийн анги).",
+        "- Туршилтын бүсээс гадна дахин сургалтгүйгээр хэрэглэхгүй.",
+        "",
+        "## Гол хүчин зүйлс (дундаж |SHAP|)",
+        *[
+            f"- {d['label_mn']} ({d['feature']}): {d['mean_abs_shap']}"
+            for d in report["shap_global"][:8]
+        ],
+        "",
+    ]
+    path = REPO_ROOT / "docs" / "model_cards" / "m03.md"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def register(report: dict[str, Any]) -> Path:
+    """Upsert this model (card + brief) in ``data/models/registry.json``."""
+    return registry.upsert("m03", MODEL_NAME, MODEL_VERSION, report)
+
+
+def main() -> None:
+    """CLI entry point."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    initialize()  # samples may still need Earth Engine on the first run
+    report = train()
+    keys = ("samples", "selection", "leave_year_out_train", "block_cv_train", "temporal_holdout")
+    print(json.dumps({k: report[k] for k in keys}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -173,6 +173,10 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # Model cards record the code version (§8); export it on the host before training:
+      #   $env:MFIS_GIT_COMMIT = git rev-parse --short HEAD
+      MFIS_GIT_COMMIT: ${MFIS_GIT_COMMIT:-}
     stdin_open: true
     tty: true
     volumes:

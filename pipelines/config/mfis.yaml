@@ -67,6 +67,32 @@ terrain:                        # §7.1 relief from Copernicus DEM GLO-30 (a DSM
   hillshade_elevation_deg: 45
   # TPI radius and solar-radiation index: тодруулах (decided with module 01 features, phase 2)
 
+m01_mapping:                    # §7.2 forest / non-forest baseline
+  feature_year: 2025            # seasonal S2 composites (spring, summer, autumn)
+  label_year: 2021              # ESA WorldCover v200 epoch
+  # "Silver" labels = agreement of three independent products (design choice, docs/methods.md 2.1):
+  worldcover_tree_class: 10
+  dw_tree_forest_min: 0.5       # Dynamic World mean summer P(trees) for forest labels
+  dw_tree_nonforest_max: 0.2
+  hansen_tc_forest_min: 10      # Hansen treecover2000 (%), FAO canopy threshold
+  hansen_tc_nonforest_max: 5
+  exclude_hansen_loss: true     # drop pixels with any 2001-2025 loss (unstable labels)
+  samples_per_class: 6000
+  rf_trees: 300                 # §7.2: 300-500
+  rf_min_leaf: 1
+  prob_threshold: 0.5
+  low_confidence_band: [0.4, 0.6]   # §9.4: class probability < 0.6
+  map_scale_m: 30               # display/stat grid; 10 m when quota allows (EECU measured)
+  target_oa: 0.90               # §8 acceptance level (forest / non-forest)
+  medium_confidence_margin: 0.05  # OA within this of the target -> "Дунд" (design choice)
+  reference:                    # §7.8 stratified reference sample (strata = map classes)
+    # Design assumptions (Olofsson et al. 2014, §5.1.1): conjectured user's accuracies used
+    # only to size the sample; revise after the first interpreted batch.
+    expected_users: {nonforest: 0.95, forest: 0.90}
+    target_se_oa: 0.01           # standard error of overall accuracy
+    min_per_class: 100           # Olofsson et al. 2014: 50-100 for small classes
+    exclude_training_radius_px: 2   # keep reference pixels apart from training points (§8)
+
 m02_change:                     # §7.3
   landtrendr:
     maxSegments: 6
@@ -77,6 +103,13 @@ m02_change:                     # §7.3
     pvalThreshold: 0.05
     bestModelProportion: 0.75
     minObservationsNeeded: 6
+  lt_years: [1999, 2025]        # annual Landsat summer NBR (L7 from 1999; L5, L8, L9 merged)
+  min_magnitude: 100            # NBR x 1000 = 0.10, the Key & Benson "low" lower bound
+  year_agreement: 1             # LandTrendr vs Hansen year counted as agreeing within +-1
+  severity:                     # dNBR = NBR(summer y-1) - NBR(summer y), initial assessment
+    min_burned_ha: 500          # fire years: MCD64A1 burned forest >= this ...
+    min_viirs_cells: 10         # ... or >= this many VIIRS (n/h) forest 375 m cells
+    viirs_buffer_m: 1000        # fire evidence = MCD64A1 burned or within this of VIIRS
   ccdc_harmonics: 2
   dnbr_classes:                 # Key & Benson (2006), lower bounds
     unburned: -.inf
@@ -88,10 +121,38 @@ m02_change:                     # §7.3
 m03_risk:                       # §7.4
   negative_to_positive_ratio: 3
   firms_min_confidence: nominal # exclude "low"
-  train_years: [2012, 2023]
+  # Training labels: MODIS MCD64A1 burned forest 2001-2023 (§4.1 "historical labels"); VIIRS
+  # alone gives only two independent fire years in the AOI (2015, 2019: leave-one-year-out
+  # AUC ~0.57, holdout 0.34 -> docs/methods.md 3.1). Test: VIIRS detections 2024-2026 (§8).
+  train_years: [2001, 2023]
   test_years: [2024, 2026]
+  modis_cell_px: 15             # one positive per ~450 m cell (MCD64A1 pixel 463 m) per year
+  max_positives_per_year: 1500  # cap so 2007-2008 do not dominate
+  min_positives_eval_year: 100  # fire years used as leave-one-year-out folds
+  # Candidate designs compared by leave-one-year-out AUC on training years only:
+  candidates:
+    feature_sets: [all, no_climatology]
+    weighting: [none, year_balanced]
   local_noon_utc: "04:00"       # UTC+8
-  risk_classes: 5
+  risk_classes: 5               # quantile classes of calibrated susceptibility over forest
+  # Fire window from the data: Apr-Jul holds 99.4 % of forest detections 2012-2026 (n=2,742).
+  fire_window: ["04-01", "07-31"]
+  climatology_years: [2012, 2023]   # FWI climatology from training years only (no test leak)
+  dedupe_m: 375                 # test positives: one per VIIRS 375 m footprint per year
+  negative_min_distance_m: 1000 # negatives >= 1 km from that year's burned area / detections
+  forest_treecover_min: 10      # Hansen treecover2000 (%) + no loss before the year
+  xgb:                          # design defaults for a shallow boosted baseline (model card)
+    n_estimators: 400
+    max_depth: 4
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 5
+    reg_lambda: 1.0
+  calibration: isotonic         # §7.4: isotonic, fit on leave-one-year-out scores
+  bootstrap_resamples: 1000     # CIs of test ROC-AUC / PR-AUC / Brier
+  target_auc: 0.80              # §8 acceptance on the temporal holdout
+  map_year: 2026
 
 validation:                     # §8
   block_size_km: 10

@@ -1,0 +1,48 @@
+"""Module 03 helpers without Earth Engine: forest frame, fire window, classes, metrics."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from pipelines.models.m03_features import TC_NODATA, fire_window_mask, forest_frame
+from pipelines.models.m03_predict import class_capture, quantile_classes
+from pipelines.models.m03_train import bootstrap_ci, scores
+
+
+def test_forest_frame_counts_loss_in_the_year_itself() -> None:
+    tc = np.array([[50, 50, 50, 5, TC_NODATA]], dtype=np.uint8)
+    loss = np.array([[0, 18, 19, 0, 0]], dtype=np.uint8)  # 2018, 2019 loss
+    # Year 2019: loss in 2018 removes the pixel; loss in 2019 (the fire year) keeps it.
+    assert forest_frame(tc, loss, 2019).tolist() == [[True, False, True, False, False]]
+
+
+def test_fire_window_mask_is_inclusive() -> None:
+    times = np.array(
+        ["2020-03-31", "2020-04-01", "2020-07-31", "2020-08-01"], dtype="datetime64[ns]"
+    )
+    assert fire_window_mask(times, ("04-01", "07-31")).tolist() == [False, True, True, False]
+
+
+def test_quantile_classes_and_capture() -> None:
+    score = np.linspace(0, 1, 101)
+    breaks = np.quantile(score, [0.2, 0.4, 0.6, 0.8])
+    cls = quantile_classes(score, breaks)
+    assert cls.min() == 1
+    assert cls.max() == 5
+    shares = class_capture(cls, 5)
+    assert sum(shares) == pytest.approx(1.0, abs=1e-3)
+    assert all(0.15 < s < 0.25 for s in shares)
+    assert class_capture(np.array([], dtype=np.uint8), 5) == [0.0] * 5
+
+
+def test_scores_and_bootstrap_bounds() -> None:
+    rng = np.random.default_rng(0)
+    y = np.array([0] * 60 + [1] * 20)
+    p = np.clip(y * 0.6 + rng.normal(0.2, 0.15, y.size), 0, 1)
+    s = scores(y, p)
+    assert 0.9 < s["roc_auc"] <= 1.0
+    ci = bootstrap_ci(y, p, n=200, seed=1)
+    for key in ("roc_auc", "pr_auc", "brier"):
+        lo, hi = ci[key]
+        assert lo <= s[key] <= hi
