@@ -1,0 +1,11 @@
+#!/bin/sh
+# MFIS backend entrypoint: migrate + load reference data (idempotent), then run the command.
+set -e
+
+if [ "${MFIS_RUN_MIGRATIONS:-1}" = "1" ]; then
+  python manage.py migrate --noinput
+  python manage.py load_admin_units --if-empty
+  python manage.py load_pilot_aoi
+fi
+
+exec "$@"

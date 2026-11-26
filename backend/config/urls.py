@@ -1,0 +1,32 @@
+"""URL routes: REST API under /api/v1 (CLAUDE.md §10), OpenAPI under /api/schema/."""
+
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from apps.analysis.views import AoiSummaryView, ModelCardView
+from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
+from apps.common.views import GlossaryView, HealthView, ModulesView
+from apps.fires.views import FireListView
+from apps.layers.views import LayerListView
+
+api_v1 = [
+    path("health", HealthView.as_view(), name="health"),
+    path("modules", ModulesView.as_view(), name="modules"),
+    path("glossary", GlossaryView.as_view(), name="glossary"),
+    path("admin-units", AdminUnitListView.as_view(), name="admin-units"),
+    path("admin-units/<int:pk>", AdminUnitDetailView.as_view(), name="admin-unit-detail"),
+    path("aoi", AoiListCreateView.as_view(), name="aoi-list"),
+    path("aoi/<int:pk>", AoiDetailView.as_view(), name="aoi-detail"),
+    path("aoi/<int:pk>/summary", AoiSummaryView.as_view(), name="aoi-summary"),
+    path("layers", LayerListView.as_view(), name="layers"),
+    path("fires", FireListView.as_view(), name="fires"),
+    path("models/<str:module>/card", ModelCardView.as_view(), name="model-card"),
+]
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
+    path("api/v1/", include(api_v1)),
+]
