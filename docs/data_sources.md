@@ -17,7 +17,7 @@
 | MODIS Burned Area MCD64A1 v6.1 | `MODIS/061/MCD64A1` | 500 м | m03 | NASA open data | ✔ 2026-11-26 |
 | ERA5-Land reanalysis | `ECMWF/ERA5_LAND/HOURLY`<br>`ECMWF/ERA5_LAND/DAILY_AGGR` | 0.1° | m03, m04, m05, m06 | Copernicus C3S licence | ✔ 2026-11-26 |
 | SoilGrids 2.0 | `https://files.isric.org/soilgrids/latest/data/` | 250 м | m05, m06 | CC BY 4.0 | тодруулах |
-| Copernicus DEM GLO-30 | `COPERNICUS/DEM/GLO30` | 30 м | m01, m02, m03, m04, m05, m06 | Copernicus DEM licence | ✔ 2026-11-26 |
+| Copernicus DEM GLO-30 (release 2024_1) | `COPERNICUS/DEM/GLO30_2024_1` | 30 м | m01, m02, m03, m04, m05, m06 | Copernicus WorldDEM-30 licence (free; CDSE terms) | ✔ 2026-11-26 |
 | GEDI L2A / L4A / L4B | `LARSE/GEDI/GEDI02_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_A_002_MONTHLY`<br>`LARSE/GEDI/GEDI04_B_002` | — | m06 | NASA open data | ✔ 2026-11-26 |
 | OpenStreetMap (Geofabrik Mongolia extract) | `https://download.geofabrik.de/asia/mongolia-latest.osm.pbf` | — | m03, m05, basemap | ODbL 1.0 | тодруулах |
 | geoBoundaries Mongolia ADM0-ADM2 (gbOpen) | `https://www.geoboundaries.org/api/current/gbOpen/MNG/{level}/` | — | aoi | ADM0: ODbL 1.0; ADM1: ODbL 1.0; ADM2: CC BY 3.0 IGO | ✔ 2026-11-26 |
@@ -33,7 +33,7 @@
 - **NASA FIRMS active fire (VIIRS 375 m):** NASA FIRMS (LANCE / EOSDIS).
 - **ERA5-Land reanalysis:** ERA5-Land: Copernicus Climate Change Service (C3S).
 - **SoilGrids 2.0:** SoilGrids: ISRIC - World Soil Information (CC BY 4.0).
-- **Copernicus DEM GLO-30:** produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- **Copernicus DEM GLO-30 (release 2024_1):** produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - **OpenStreetMap (Geofabrik Mongolia extract):** © OpenStreetMap contributors (ODbL).
 - **geoBoundaries Mongolia ADM0-ADM2 (gbOpen):** Boundaries: geoBoundaries (Runfola et al., 2020); ADM0-1 © OpenStreetMap contributors (ODbL); ADM2 NSO Mongolia / OCHA ROAP (CC BY 3.0 IGO).
 
@@ -46,6 +46,6 @@
 - **NASA FIRMS active fire (VIIRS 375 m):** 5,000 transactions per 10 min. Suomi NPP NRT stopped 2026-11-02 (archive only).
 - **MODIS Burned Area MCD64A1 v6.1:** Terra/Aqua end 2026-2027 -> historical labels only.
 - **ERA5-Land reanalysis:** FWI uses local noon (UTC+8 -> 04:00 UTC; western aimags UTC+7).
-- **Copernicus DEM GLO-30:** DSM (surface model), not bare-earth. Earth Engine marks COPERNICUS/DEM/GLO30 as deprecated (2026-11-26) and superseded by COPERNICUS/DEM/GLO30_2024_1 (same bands) — switch pending.
+- **Copernicus DEM GLO-30 (release 2024_1):** DSM (surface model), not bare-earth. Replaces the deprecated COPERNICUS/DEM/GLO30 (switched 2026-11-26; same bands DEM/EDM/FLM/HEM/WBM).
 - **GEDI L2A / L4A / L4B:** Coverage only up to 51.6 N.
 - **geoBoundaries Mongolia ADM0-ADM2 (gbOpen):** Licenses read from the geoBoundaries API on 2026-11-26.

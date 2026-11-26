@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 import requests
 
+from pipelines.common.config import load_datasets
+
 FIRMS_STATUS_URL = "https://firms.modaps.eosdis.nasa.gov/mapserver/mapkey_status/"
 
 
@@ -33,8 +35,11 @@ def check_gee() -> Check:
         project = initialize()
         import ee
 
-        n = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").limit(3).size().getInfo()
-        dem = ee.ImageCollection("COPERNICUS/DEM/GLO30").first().bandNames().getInfo()
+        datasets = load_datasets()
+        s2_id = str(datasets["sentinel2_l2a"]["gee_id"])
+        dem_id = str(datasets["copernicus_dem_glo30"]["gee_id"])
+        n = ee.ImageCollection(s2_id).limit(3).size().getInfo()
+        dem = ee.ImageCollection(dem_id).first().bandNames().getInfo()
     except GeeNotConfiguredError as exc:
         return Check("Google Earth Engine", ok=False, detail=str(exc))
     except Exception as exc:  # network / permission errors from the EE client

@@ -116,7 +116,7 @@ def build() -> LayerRecord:
         title_en="Hillshade (Copernicus DEM)",
         unit="",
         cog_path=f"/data/cog/{rel}",
-        dataset_version="Copernicus DEM GLO-30 (GEE COPERNICUS/DEM/GLO30)",
+        dataset_version=f"Copernicus DEM GLO-30 {ds['version']} (GEE {ds['gee_id']})",
         source_attribution=str(ds["attribution"]),
         license=str(ds["license"]),
         palette="none",

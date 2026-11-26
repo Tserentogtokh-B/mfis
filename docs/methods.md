@@ -32,7 +32,7 @@ Deflate COG, 512 блок, nearest overview (2–16). Дахин ажиллуу�
 
 ## 0c. Рельеф (1-р үе, 1b)
 
-**(0.5)** Copernicus DEM GLO-30-ийн tile-уудыг mosaic хийж, AOI-ийн нэгдсэн тор
+**(0.5)** Copernicus DEM GLO-30 (2024_1 хувилбар, `COPERNICUS/DEM/GLO30_2024_1`)-ийн tile-уудыг mosaic хийж, AOI-ийн нэгдсэн тор
 (`pipelines/common/grid.py::grid_for`, EPSG:32649, 30 м, 300 м хүрээ) руу **bilinear** аргаар
 хөрвүүлнэ. `ee.Terrain`: налуу (°), хараас → sin/cos, hillshade (азимут 315°, өндөр 45°;
 `mfis.yaml: terrain`). Feature stack: `data/features/terrain_glo30.tif`
