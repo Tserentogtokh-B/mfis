@@ -131,6 +131,9 @@ export function SiteHeader({
       className={cn(
         navControl,
         key === active && "bg-[var(--nav-hover)] text-[var(--nav-foreground)]",
+        // Between lg and xl only the dashboard link fits beside the page actions; the other
+        // pages stay reachable from the menu button.
+        key !== "dashboard" && "hidden xl:inline-flex",
       )}
     >
       {t(`nav.${key}`)}
@@ -146,7 +149,7 @@ export function SiteHeader({
       <header className="nav-pill flex h-[58px] items-center gap-2 rounded-full pr-2 pl-2 sm:pl-3">
         <button
           type="button"
-          className={cn(navControl, "size-10 justify-center px-0 lg:hidden")}
+          className={cn(navControl, "size-10 justify-center px-0 xl:hidden")}
           aria-label={t("topbar.menu")}
           onClick={() => setMenuOpen(true)}
         >
@@ -159,7 +162,10 @@ export function SiteHeader({
             <span className="text-[11px] font-medium text-emerald-300">{t("app.short")}</span>
           </span>
         </Link>
-        <nav aria-label={t("nav.label")} className="ml-2 hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
+        <nav
+          aria-label={t("nav.label")}
+          className="ml-2 hidden min-w-0 flex-1 items-center gap-0.5 overflow-hidden lg:flex"
+        >
           {links[0]}
           {navExtra}
           {links.slice(1)}
