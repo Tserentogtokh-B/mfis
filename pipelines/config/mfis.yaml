@@ -197,6 +197,15 @@ m06_carbon:                     # §7.7 (phase 5 module, built on user request 2
   block_min_footprints: 30      # blocks with fewer footprints are left out of block-mean skill
   carbon_fraction: 0.47         # §7.7 CF
   root_shoot_ratio: null        # тодруулах: R needs a cited source (§7.7); BGB not computed yet
+  # PROPOSAL (not used until approved): IPCC 2006 Guidelines, Vol. 4, Ch. 4, Table 4.4 (p. 4.49),
+  # Boreal domain (boreal coniferous forest, tundra woodland, mountain systems); R in tonne root
+  # d.m. per tonne shoot d.m., by above-ground biomass class; refs Li et al. 2003, Mokany et al.
+  # 2006. Confirm the pilot's FAO ecological zone (boreal vs temperate mountain system) first.
+  root_shoot_proposal:
+    source: "IPCC 2006 GL Vol.4 Ch.4 Table 4.4, Boreal"
+    agb_threshold_t_ha: 75
+    below_threshold: {r: 0.39, range: [0.23, 0.96]}
+    above_threshold: {r: 0.24, range: [0.15, 0.37]}
 
 validation:                     # §8
   block_size_km: 10
