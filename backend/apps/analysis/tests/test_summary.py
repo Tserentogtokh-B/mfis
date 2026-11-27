@@ -124,7 +124,7 @@ def test_health_metric_uses_zonal_stats(api: APIClient, monkeypatch: pytest.Monk
             return {"count": 100, "histogram": [[70, 20, 10], [1, 2, 3]]}
         return {"count": 100, "mean": -45.0}
 
-    monkeypatch.setattr(summary, "zonal_stats", fake)
+    monkeypatch.setattr(summary, "cached_stats", fake)
     body = api.get(f"/api/v1/aoi/{aoi_id}/summary").json()
     m04 = next(m for m in body["modules"] if m["module"] == "m04")
     assert m04["status"] == "ready"
@@ -133,3 +133,56 @@ def test_health_metric_uses_zonal_stats(api: APIClient, monkeypatch: pytest.Monk
     assert metric["value"] == -0.45
     assert "30%" in metric["explanation_mn"]
     assert MetricSerializer(data=metric).is_valid()
+
+
+def test_zonal_metrics_report_pending_until_cached(
+    api: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.analysis import summary
+    from apps.layers.models import Layer
+
+    aoi_id = _new_aoi(api)
+    Layer.objects.create(
+        module="m06",
+        slug="biomass",
+        title_mn="x",
+        year=2025,
+        cog_path="/data/cog/m06/agb_2025.tif",
+        dataset_version="v",
+        source_attribution="x",
+        license="x",
+        palette="viridis",
+    )
+    monkeypatch.setattr(summary, "cached_stats", lambda *a, **k: None)
+    m06 = next(
+        m
+        for m in api.get(f"/api/v1/aoi/{aoi_id}/summary").json()["modules"]
+        if m["module"] == "m06"
+    )
+    assert m06["pending"] is True
+    assert m06["metrics"] == []
+
+
+def test_cached_stats_queues_once(monkeypatch: pytest.MonkeyPatch, api: APIClient) -> None:
+    from apps.aoi.models import Aoi
+    from apps.layers import tasks, zonal
+    from apps.layers.models import Layer
+
+    aoi = Aoi.objects.get(pk=_new_aoi(api))
+    layer = Layer.objects.create(
+        module="m06",
+        slug="biomass",
+        title_mn="x",
+        cog_path="/data/cog/x.tif",
+        dataset_version="v",
+        source_attribution="x",
+        license="x",
+        palette="viridis",
+    )
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(tasks.compute_zonal, "delay", lambda *a: calls.append(a))
+    assert zonal.cached_stats(aoi, layer, 1) is None
+    assert zonal.cached_stats(aoi, layer, 1) is None  # still pending: not queued twice
+    assert calls == [(aoi.pk, layer.pk, 1, False)]
+    zonal.store(aoi, layer, "b1", {"count": 4, "mean": 539.0})
+    assert zonal.cached_stats(aoi, layer, 1) == {"count": 4, "mean": 539.0}

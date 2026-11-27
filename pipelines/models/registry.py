@@ -101,7 +101,23 @@ def brief_m03(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-BRIEFS = {"m01": brief_m01, "m03": brief_m03}
+def brief_m06(report: dict[str, Any]) -> dict[str, Any]:
+    """Module 06: block-CV regression skill and 90 % band coverage (§8: report, no target)."""
+    cv = report["block_cv"]
+    return {
+        "confidence": "medium" if cv["block_means"]["r2"] >= 0.5 else "low",
+        "meets_target": None,
+        "validation": [
+            _item("r2_block_means", cv["block_means"]["r2"], n=cv["block_means"]["blocks"]),
+            _item("r2", cv["r2"], n=cv["n"]),
+            _item("rmse_mg_ha", cv["rmse"], n=cv["n"]),
+            _item("interval_coverage", cv["interval_coverage"], n=cv["n"]),
+        ],
+        "map_published": True,
+    }
+
+
+BRIEFS = {"m01": brief_m01, "m03": brief_m03, "m06": brief_m06}
 
 
 def upsert(module: str, name: str, version: str, report: dict[str, Any]) -> Path:
@@ -137,9 +153,9 @@ def upsert(module: str, name: str, version: str, report: dict[str, Any]) -> Path
 
 def refresh() -> None:
     """Rebuild cards and briefs of every trained module from its saved metrics."""
-    from pipelines.models import m01_train, m03_train
+    from pipelines.models import m01_train, m03_train, m06_agb
 
-    for module, mod in (("m01", m01_train), ("m03", m03_train)):
+    for module, mod in (("m01", m01_train), ("m03", m03_train), ("m06", m06_agb)):
         metrics_path = reference_dir() / module / "metrics.json"
         if not metrics_path.exists():
             continue

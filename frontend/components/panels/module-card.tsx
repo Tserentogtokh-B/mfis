@@ -9,13 +9,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
 import type { ModuleSummary } from "@/lib/api";
 import { MODULE_CATALOG } from "@/lib/catalog";
 import { useDatasetLabel } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-type CardModule = "m01" | "m02" | "m03" | "m04";
+type CardModule = "m01" | "m02" | "m03" | "m04" | "m06";
 
 const STATUS_STYLE: Record<ModuleSummary["status"], string> = {
   ready: "border-transparent bg-brand-soft text-brand",
@@ -73,8 +74,14 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
             <span className="text-muted-foreground text-[28px] leading-8 font-semibold" aria-hidden>
               —
             </span>
-            <p className="text-muted-foreground text-xs font-medium">{t("analysis.noValue")}</p>
-            <p className="text-[13px] leading-snug">{t(`modules.${summary.module}.pending`)}</p>
+            <p className="text-muted-foreground text-xs font-medium">
+              {summary.pending ? t("analysis.computing") : t("analysis.noValue")}
+            </p>
+            {summary.pending ? (
+              <Skeleton className="h-4 w-3/4" aria-hidden />
+            ) : (
+              <p className="text-[13px] leading-snug">{t(`modules.${summary.module}.pending`)}</p>
+            )}
           </div>
         )}
 

@@ -141,7 +141,8 @@
       "none": "No significant trend",
       "increase": "Significant increase"
     },
-    "trendNote": "Theil–Sen slope of summer NDVI with a Mann–Kendall test (p < 0.05). Each pixel is tested separately, so ~5% appear “significant” by chance — look at clusters."
+    "trendNote": "Theil–Sen slope of summer NDVI with a Mann–Kendall test (p < 0.05). Each pixel is tested separately, so ~5% appear “significant” by chance — look at clusters.",
+    "biomassNote": "Above-ground biomass (Mg/ha): GEDI lidar footprints extended with S2 2025 + terrain by XGBoost; forest only. Carbon ≈ biomass × 0.47."
   },
   "modules": {
     "m01": {
@@ -170,7 +171,8 @@
     },
     "m06": {
       "name": "Growth and carbon",
-      "question": "How much carbon does the forest store?"
+      "question": "How much carbon does the forest store?",
+      "pending": "The biomass map is ready. No forest pixels were found in this area."
     },
     "m07": {
       "name": "Management report",
@@ -215,7 +217,8 @@
     "fit": "Show the whole area",
     "reportDisabled": "Report not available yet",
     "areaMethod": "Area computed in an equal-area projection (EPSG:6933).",
-    "aoiMethod": "Area chosen as the adjacent sums with the most Hansen v1.13 tree cover ≥10%."
+    "aoiMethod": "Area chosen as the adjacent sums with the most Hansen v1.13 tree cover ≥10%.",
+    "computing": "Computing statistics for this area…"
   },
   "datasets": {
     "sentinel2_l2a": "Sentinel-2 L2A",
@@ -322,12 +325,17 @@
       "oa_reference": "OA — reference sample, area-weighted",
       "holdout_roc_auc": "ROC-AUC — temporal holdout (training region)",
       "loyo_roc_auc": "ROC-AUC — leave-one-fire-year-out CV",
-      "holdout_roc_auc_pilot": "ROC-AUC — holdout, pilot area only"
+      "holdout_roc_auc_pilot": "ROC-AUC — holdout, pilot area only",
+      "r2": "R² — 10 km block CV",
+      "rmse_mg_ha": "RMSE, Mg/ha — 10 km block CV",
+      "interval_coverage": "Coverage of the 90% band",
+      "r2_block_means": "R² — 10 km block means (area level)"
     }
   },
   "metricKeys": {
     "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)",
-    "forest_ndvi_z": "Summer forest NDVI anomaly (latest year)"
+    "forest_ndvi_z": "Summer forest NDVI anomaly (latest year)",
+    "forest_agb": "Mean forest above-ground biomass"
   },
   "reference": {
     "title": "Reference sample labelling — forest / non-forest",

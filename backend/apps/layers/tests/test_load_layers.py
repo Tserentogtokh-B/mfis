@@ -66,3 +66,32 @@ def test_registers_existing_cogs_and_drops_stale(tmp_path: Path) -> None:
     with override_settings(MFIS_DATA_DIR=tmp_path):
         call_command("load_layers", stdout=StringIO(), stderr=StringIO())
     assert Layer.objects.count() == 1
+
+
+def test_changed_layer_drops_cached_zonal_stats(tmp_path: Path) -> None:
+    from django.contrib.gis.geos import MultiPolygon, Polygon
+
+    from apps.analysis.models import ZonalStat
+    from apps.aoi.models import Aoi
+
+    (tmp_path / "cog" / "m02").mkdir(parents=True)
+    (tmp_path / "cog" / "m02" / "loss.tif").write_bytes(b"x")
+    manifest = tmp_path / "cog" / "layers.json"
+    rec = _record("loss-year", "/data/cog/m02/loss.tif")
+    manifest.write_text(json.dumps({"layers": [{**rec, "sha256": "aaa"}]}), encoding="utf-8")
+    with override_settings(MFIS_DATA_DIR=tmp_path):
+        call_command("load_layers", stdout=StringIO(), stderr=StringIO())
+    aoi = Aoi.objects.create(
+        name_mn="x",
+        source=Aoi.Source.DRAWN,
+        geom=MultiPolygon(Polygon.from_bbox((110, 48, 110.1, 48.1)), srid=4326),
+        area_ha=1.0,
+    )
+    ZonalStat.objects.create(aoi=aoi, layer=Layer.objects.get(), stats_json={"b1": {}})
+    with override_settings(MFIS_DATA_DIR=tmp_path):  # unchanged: cache kept
+        call_command("load_layers", stdout=StringIO(), stderr=StringIO())
+    assert ZonalStat.objects.count() == 1
+    manifest.write_text(json.dumps({"layers": [{**rec, "sha256": "bbb"}]}), encoding="utf-8")
+    with override_settings(MFIS_DATA_DIR=tmp_path):  # rebuilt raster: cache dropped
+        call_command("load_layers", stdout=StringIO(), stderr=StringIO())
+    assert ZonalStat.objects.count() == 0

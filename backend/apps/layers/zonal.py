@@ -1,9 +1,14 @@
-"""Zonal statistics of a COG layer over an AOI via TiTiler, cached in ``zonal_stat`` (§10).
+"""Zonal statistics of a COG layer over an AOI via TiTiler, cached in ``zonal_stat`` (§3, §10).
 
-TiTiler ``POST /cog/statistics`` reads the COG overview that fits ``max_size`` pixels across
-the AOI, so values are summaries at reduced resolution (stated in each metric's ``method``).
-Results are cached per (AOI, layer) and keyed by band and mode inside ``stats_json``; the cache
-is dropped when a layer is re-registered (``load_layers`` replaces the row).
+TiTiler ``POST /cog/statistics`` reads the overview that fits ``MAX_SIZE`` pixels across the
+AOI. Coarse overviews weight sparse-forest edges like full pixels (the pilot's mean AGB read
+at 1024 px was 9 % low), so ``MAX_SIZE`` = 4096, which matched the full-resolution means of
+the pilot (2026-11-27). That read takes ~10 s per layer on a large AOI, so the summary never
+fetches synchronously: it reads the cache and, when a value is missing, queues
+:func:`apps.layers.tasks.compute_zonal` on the Celery worker and reports the module as pending.
+
+Cache layout per (AOI, layer) row: ``stats_json[key]`` = TiTiler band statistics, where key is
+``b<bidx>`` or ``b<bidx>_cat``; ``stats_json["_pending"][key]`` = ISO time a job was queued.
 """
 
 from __future__ import annotations
@@ -12,10 +17,13 @@ import json
 import logging
 import urllib.error
 import urllib.request
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.analysis.models import ZonalStat
 from apps.aoi.models import Aoi
@@ -23,11 +31,18 @@ from apps.layers.models import Layer
 
 log = logging.getLogger(__name__)
 
-MAX_SIZE = 1024
-TIMEOUT_S = 60
+MAX_SIZE = 4096
+TIMEOUT_S = 120
+PENDING_TTL = timedelta(minutes=10)
 
 
-def _fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, Any] | None:
+def stat_key(bidx: int, categorical: bool) -> str:
+    """Cache key of one band request."""
+    return f"b{bidx}{'_cat' if categorical else ''}"
+
+
+def fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, Any] | None:
+    """One TiTiler statistics request (slow; call from the worker)."""
     query = {
         "url": f"file://{layer.cog_path}",
         "bidx": bidx,
@@ -35,12 +50,12 @@ def _fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, An
         "categorical": str(categorical).lower(),
     }
     url = f"{settings.MFIS_TITILER_INTERNAL_URL}/cog/statistics?{urlencode(query)}"
-    body = json.dumps(
-        {"type": "Feature", "properties": {}, "geometry": json.loads(aoi.geom.geojson)}
-    )
     if not url.startswith(("http://", "https://")):
         msg = f"TiTiler URL must be http(s): {url}"
         raise ValueError(msg)
+    body = json.dumps(
+        {"type": "Feature", "properties": {}, "geometry": json.loads(aoi.geom.geojson)}
+    )
     req = urllib.request.Request(  # noqa: S310 - scheme checked above
         url, data=body.encode(), headers={"Content-Type": "application/json"}, method="POST"
     )
@@ -55,24 +70,38 @@ def _fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, An
     return band if isinstance(band, dict) else None
 
 
-def zonal_stats(
+def store(aoi: Aoi, layer: Layer, key: str, band: dict[str, Any]) -> None:
+    """Save one band's statistics and clear its pending marker."""
+    row, _ = ZonalStat.objects.get_or_create(aoi=aoi, layer=layer, defaults={"stats_json": {}})
+    data = dict(row.stats_json)
+    pending = dict(data.get("_pending", {}))
+    pending.pop(key, None)
+    data[key] = band
+    data["_pending"] = pending
+    row.stats_json = data
+    row.save(update_fields=["stats_json", "computed_at"])
+
+
+def cached_stats(
     aoi: Aoi, layer: Layer, bidx: int, *, categorical: bool = False
 ) -> dict[str, Any] | None:
-    """Band statistics (``mean``, ``count``, ``histogram`` …) of ``layer`` inside ``aoi``."""
-    key = f"b{bidx}{'_cat' if categorical else ''}"
-    cached = ZonalStat.objects.filter(aoi=aoi, layer=layer).first()
-    if cached and key in cached.stats_json:
-        value: dict[str, Any] = cached.stats_json[key]
+    """Cached band statistics, or ``None`` after queueing their computation."""
+    key = stat_key(bidx, categorical)
+    row = ZonalStat.objects.filter(aoi=aoi, layer=layer).first()
+    data = dict(row.stats_json) if row else {}
+    if key in data:
+        value: dict[str, Any] = data[key]
         return value
-    band = _fetch(layer, aoi, bidx, categorical)
-    if band is None:
-        return None
-    if cached:
-        cached.stats_json = {**cached.stats_json, key: band}
-        cached.save(update_fields=["stats_json", "computed_at"])
-    else:
-        ZonalStat.objects.create(aoi=aoi, layer=layer, stats_json={key: band})
-    return band
+    queued = parse_datetime(str(data.get("_pending", {}).get(key, "")))
+    if queued is None or timezone.now() - queued > PENDING_TTL:
+        from apps.layers.tasks import compute_zonal
+
+        row = row or ZonalStat.objects.create(aoi=aoi, layer=layer, stats_json={})
+        pending = {**data.get("_pending", {}), key: timezone.now().isoformat()}
+        row.stats_json = {**data, "_pending": pending}
+        row.save(update_fields=["stats_json", "computed_at"])
+        compute_zonal.delay(aoi.pk, layer.pk, bidx, categorical)
+    return None
 
 
 def class_shares(band: dict[str, Any]) -> dict[int, float]:

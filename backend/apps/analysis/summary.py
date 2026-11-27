@@ -24,7 +24,10 @@ from apps.aoi.models import Aoi
 from apps.common.modules import MODULES
 from apps.fires.models import FireEvent
 from apps.layers.models import Layer
-from apps.layers.zonal import MAX_SIZE, class_shares, zonal_stats
+from apps.layers.zonal import MAX_SIZE, cached_stats, class_shares
+
+# A measured metric whose zonal statistics are still being computed on the worker.
+PENDING = "pending"
 
 CONFIDENT_FIRES = ("n", "h")  # VIIRS nominal + high (§7.4)
 
@@ -97,16 +100,18 @@ def model_brief(module: str) -> dict[str, Any] | None:
     }
 
 
-def forest_health_metric(aoi: Aoi) -> dict[str, Any] | None:
+def forest_health_metric(aoi: Aoi) -> dict[str, Any] | str | None:
     """Mean summer NDVI anomaly z on forest in the AOI for the latest year (module 04, §7.5)."""
     layer = Layer.objects.filter(slug="health-z").order_by("-year").first()
     if layer is None or layer.year is None:
         return None
-    z_band = zonal_stats(aoi, layer, 2)
-    cls_band = zonal_stats(aoi, layer, 4, categorical=True)
-    if not z_band or not z_band.get("count") or z_band.get("mean") is None:
+    z_band = cached_stats(aoi, layer, 2)
+    cls_band = cached_stats(aoi, layer, 4, categorical=True)
+    if z_band is None or cls_band is None:
+        return PENDING
+    if not z_band.get("count") or z_band.get("mean") is None:
         return None
-    shares = class_shares(cls_band) if cls_band else {}
+    shares = class_shares(cls_band)
     stressed = shares.get(2, 0.0) + shares.get(3, 0.0)
     baseline = "–".join(str(y) for y in layer.legend_json.get("baseline_years", []))
     return {
@@ -134,7 +139,46 @@ def forest_health_metric(aoi: Aoi) -> dict[str, Any] | None:
     }
 
 
-MEASURED: dict[str, Any] = {"m03": forest_fire_metric, "m04": forest_health_metric}
+def forest_biomass_metric(aoi: Aoi) -> dict[str, Any] | str | None:
+    """Mean above-ground biomass (Mg/ha) on forest in the AOI with its 90 % band (module 06)."""
+    layer = Layer.objects.filter(slug="biomass").order_by("-year").first()
+    if layer is None:
+        return None
+    bands = [cached_stats(aoi, layer, b) for b in (1, 2, 3)]
+    if any(b is None for b in bands):
+        return PENDING
+    if any(b is None or not b.get("count") or b.get("mean") is None for b in bands):
+        return None
+    agb, lower, upper = (float(b["mean"]) / 10.0 for b in bands if b is not None)
+    cf = float(layer.legend_json.get("carbon_fraction", 0.47))
+    return {
+        "key": "forest_agb",
+        "value": round(agb, 1),
+        "unit": "mg_ha",
+        "ci95": None,
+        "confidence": "medium",
+        "as_of": (layer.date_end or timezone.now().date()).isoformat(),
+        "method": (
+            "GEDI L4A + S2 2025 XGBoost (10 km block CV), mean over the module 01 forest mask;"
+            f" 90 % band from quantile regression; TiTiler statistics at ≤{MAX_SIZE} px"
+        ),
+        "sources": ["gedi", "sentinel2_l2a", "copernicus_dem_glo30"],
+        "explanation_mn": (
+            f"Ойн дундаж газар дээрх биомасс {agb:.0f} Mg/га (90% зурвас {lower:.0f}–{upper:.0f});"
+            f" нүүрстөрөгч ≈ {agb * cf:.0f} t C/га (CF {cf}). Газар доорх хэсгийг тооцоогүй."
+        ),
+        "explanation_en": (
+            f"Mean forest above-ground biomass {agb:.0f} Mg/ha (90% band {lower:.0f}–{upper:.0f});"
+            f" carbon ≈ {agb * cf:.0f} t C/ha (CF {cf}). Below-ground biomass not included."
+        ),
+    }
+
+
+MEASURED: dict[str, Any] = {
+    "m03": forest_fire_metric,
+    "m04": forest_health_metric,
+    "m06": forest_biomass_metric,
+}
 
 
 def build_summary(aoi: Aoi) -> dict[str, Any]:
@@ -152,13 +196,15 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
         run = latest.get(info.id.value)
         model = model_brief(info.id.value)
         measured = MEASURED.get(info.id.value)
+        pending = False
         if run is not None and run.result_json:
             module_status = "ready"
             metrics = list(run.result_json.get("metrics", []))
             as_of = run.finished_at.isoformat() if run.finished_at else None
         else:
             metric = measured(aoi) if measured else None
-            metrics = [metric] if metric else []
+            pending = metric == PENDING
+            metrics = [metric] if isinstance(metric, dict) else []
             ready = bool(metrics) or model is not None or info.id.value in layer_slugs
             idle = "not_computed" if info.mvp else "planned"
             module_status = "ready" if ready else idle
@@ -174,6 +220,7 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
                 "metrics": metrics,
                 "layers": sorted(layer_slugs.get(info.id.value, [])),
                 "model": model,
+                "pending": pending,
             }
         )
     return {

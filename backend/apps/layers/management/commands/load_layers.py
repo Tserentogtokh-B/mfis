@@ -28,6 +28,11 @@ FIELDS = (
 )
 
 
+def _differs(stored: Any, incoming: Any) -> bool:
+    """Field change test tolerant of jsonb key order and date/str round trips."""
+    return stored != incoming and str(stored) != str(incoming)
+
+
 class Command(BaseCommand):
     """Upsert layers by (slug, year); remove layers whose COG no longer exists."""
 
@@ -53,11 +58,18 @@ class Command(BaseCommand):
             if not cog.exists():
                 self.stderr.write(f"skip {rec['slug']}: {cog} missing")
                 continue
+            defaults = {k: rec.get(k) for k in FIELDS if k in rec}
+            # The COG checksum rides in legend_json so a rebuilt raster counts as a change.
+            defaults["legend_json"] = {
+                **(rec.get("legend_json") or {}),
+                "_sha256": rec.get("sha256", ""),
+            }
+            old = Layer.objects.filter(slug=rec["slug"], year=rec.get("year")).first()
             layer, _ = Layer.objects.update_or_create(
-                slug=rec["slug"],
-                year=rec.get("year"),
-                defaults={k: rec.get(k) for k in FIELDS if k in rec},
+                slug=rec["slug"], year=rec.get("year"), defaults=defaults
             )
+            if old is not None and any(_differs(getattr(old, k), v) for k, v in defaults.items()):
+                layer.zonal_stats.all().delete()  # cached AOI statistics are stale
             kept.add(layer.pk)
         removed, _ = Layer.objects.exclude(pk__in=kept).delete()
         self.stdout.write(

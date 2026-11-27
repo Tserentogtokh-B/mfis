@@ -179,6 +179,25 @@ m04_health:                     # §7.5 (phase 5 module, built on user request 2
   trend_years: [2019, 2025]      # annual summer NDVI (S2 only; Landsat-filled years excluded)
   trend_alpha: 0.05              # Mann-Kendall, exact null distribution for n years
 
+m06_carbon:                     # §7.7 (phase 5 module, built on user request 2026-11-27)
+  # Remote-sensing AGB: GEDI L4A footprints (pilot AOI, <= 51.6 N) regressed on the module 01
+  # feature stack (S2 2025 three seasons + terrain), whose 30 m download is already cached.
+  gedi_dates: ["2019-04-01", "2025-08-01"]
+  quality: {l4_quality_flag: 1, degrade_flag: 0, leaf_off_flag: 0}   # good, not degraded, leaf-on
+  max_footprints: 20000
+  stable_years: [2019, 2025]    # drop footprints with Hansen loss or MCD64A1 burn in these years
+  xgb:                          # design defaults (model card)
+    n_estimators: 600
+    max_depth: 6
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 5
+  interval: [0.05, 0.95]        # §7.7: 90 % band from quantile regression
+  block_min_footprints: 30      # blocks with fewer footprints are left out of block-mean skill
+  carbon_fraction: 0.47         # §7.7 CF
+  root_shoot_ratio: null        # тодруулах: R needs a cited source (§7.7); BGB not computed yet
+
 validation:                     # §8
   block_size_km: 10
   cv_folds: 5

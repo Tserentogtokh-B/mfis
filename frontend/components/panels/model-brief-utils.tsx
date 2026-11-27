@@ -5,7 +5,7 @@ import { formatNumber, formatPercent, type AppLocale } from "@/lib/format";
 
 /** Accuracy-type keys are shares (shown as %), AUC-type keys are unitless scores. */
 function isShare(key: string): boolean {
-  return key.startsWith("oa") || key.startsWith("f1");
+  return key.startsWith("oa") || key.startsWith("f1") || key.endsWith("coverage");
 }
 
 export function formatValidation(item: Pick<ValidationItem, "key" | "value">, locale: AppLocale): string {

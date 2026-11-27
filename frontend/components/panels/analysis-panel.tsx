@@ -173,10 +173,10 @@ export function AnalysisPanelContent() {
   const data = summary.data;
   const byId = new Map(data.modules.map((m) => [m.module, m]));
   // MVP modules always get a card; later-phase modules once they have results (m04 …).
-  const cards = (["m01", "m02", "m03", "m04"] as const)
+  const cards = (["m01", "m02", "m03", "m04", "m06"] as const)
     .map((id) => byId.get(id))
     .filter(
-      (m): m is ModuleSummary & { module: "m01" | "m02" | "m03" | "m04" } =>
+      (m): m is ModuleSummary & { module: "m01" | "m02" | "m03" | "m04" | "m06" } =>
         m !== undefined && (m.mvp || m.status === "ready"),
     );
   const later = LATER_MODULES.map((id) => byId.get(id)).filter(

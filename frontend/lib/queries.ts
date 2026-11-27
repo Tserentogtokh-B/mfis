@@ -43,6 +43,9 @@ export function useSummary(id: number | null) {
     queryKey: queryKeys.summary(id ?? -1),
     queryFn: ({ signal }) => api.summary(id as number, signal),
     enabled: id !== null,
+    // Poll while the worker computes zonal statistics for a module card.
+    refetchInterval: (query) =>
+      query.state.data?.modules.some((m) => m.pending) ? 4000 : false,
   });
 }
 

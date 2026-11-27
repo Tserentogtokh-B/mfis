@@ -227,6 +227,9 @@ export function LayerDetail({ layer, years }: { layer: MapLayer | null; years: n
           })}
         </p>
       )}
+      {layer.slug === "biomass" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.biomassNote")}</p>
+      )}
       {layer.slug === "ndvi-summer" && (
         <p className="text-muted-foreground leading-snug">
           {t("legend.ndviNote")} {t("legend.lowObs")}

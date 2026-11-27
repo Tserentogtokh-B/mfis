@@ -105,6 +105,8 @@ export const ModuleSummarySchema = z.object({
   metrics: z.array(MetricSchema),
   layers: z.array(z.string()),
   model: ModelBriefSchema.nullable().optional(),
+  /** Zonal statistics for this module are being computed on the worker. */
+  pending: z.boolean().optional(),
 });
 export type ModuleSummary = z.infer<typeof ModuleSummarySchema>;
 
