@@ -8,7 +8,9 @@ test.describe("reference labelling", () => {
     // CI has no reference design loaded; a local stack shows the first square.
     await expect(
       page
+        // Next.js also renders an empty role="alert" route announcer; match ours by text.
         .getByRole("alert")
+        .filter({ hasText: "Түүврийг ачаалж чадсангүй" })
         .or(page.getByRole("heading", { name: /шар хүрээтэй 30 × 30 м/ })),
     ).toBeVisible();
     await expect(page.getByRole("radio", { name: "Тэмдэглэгч A" })).toHaveAttribute("aria-checked", "true");
