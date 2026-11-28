@@ -131,6 +131,7 @@ export function ModelBriefBlock({ module, brief }: { module: string; brief: Mode
           </Link>
         </div>
       )}
+      {brief.pilot_warning && <PilotWarning warning={brief.pilot_warning} />}
       {!brief.map_published && (
         <p className="border-warning/40 bg-warning/10 rounded-md border px-2 py-1.5 leading-snug" role="note">
           {t("model.notPublished")}
@@ -143,5 +144,27 @@ export function ModelBriefBlock({ module, brief }: { module: string; brief: Mode
         <ModelCardDialog module={module} title={`${brief.name} ${brief.version}`} />
       </div>
     </section>
+  );
+}
+
+/** Warning shown with the m03 map: in the pilot the holdout ranks fires below chance. */
+export function PilotWarning({ warning }: { warning: NonNullable<ModelBrief["pilot_warning"]> }) {
+  const t = useTranslations("model");
+  const locale = useAppLocale();
+  return (
+    <p
+      className="border-destructive/40 bg-destructive/10 text-foreground rounded-md border px-2 py-1.5 text-xs leading-snug"
+      role="alert"
+    >
+      <span className="font-semibold">{t("pilotWarningTitle")} </span>
+      {t("pilotWarning", {
+        auc: formatNumber(warning.roc_auc, locale, 2),
+        lo: formatNumber(warning.ci95[0], locale, 2),
+        hi: formatNumber(warning.ci95[1], locale, 2),
+        n: formatNumber(warning.positives, locale),
+        from: warning.years[0],
+        to: warning.years[1],
+      })}
+    </p>
   );
 }

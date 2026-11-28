@@ -87,7 +87,7 @@ def forest_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
             "NASA FIRMS VIIRS 375 m (n/h); forest = ESA WorldCover 2021 tree cover >= 50 % of"
             " the 375 m footprint"
         ),
-        "sources": ["firms_viirs", "hansen_gfc"],
+        "sources": ["firms_viirs", "esa_worldcover"],
         "explanation_mn": (
             f"Хамгийн олон нь {top['year']} онд: {top['n']:,} илрэл ({share:.0%}). VIIRS нь үүл,"
             " жижиг болон газрын түймрийг алгасаж болно."

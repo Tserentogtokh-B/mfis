@@ -12,7 +12,8 @@ import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, RANGE_LEGENDS, type ClassEntry } 
 import { AOI_STYLE, LIVE_FIRE, sampleRamp } from "@/lib/palettes";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
-import { useFireStatus, useFireSummary, useLayers } from "@/lib/queries";
+import { PilotWarning } from "@/components/panels/model-brief";
+import { useFireStatus, useFireSummary, useLayers, useSummary } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,14 @@ export function FiresDetail() {
   );
 }
 
+/** The m03 pilot warning next to the susceptibility legend (from the current summary). */
+function SusceptibilityWarning() {
+  const aoiId = useDashboard((s) => s.aoiId);
+  const summary = useSummary(aoiId);
+  const warning = summary.data?.modules.find((m) => m.module === "m03")?.model?.pilot_warning;
+  return warning ? <PilotWarning warning={warning} /> : null;
+}
+
 /** Class legend (forest mask, burn severity, susceptibility) with shares and notes. */
 function ClassLegendDetail({
   layer,
@@ -179,6 +188,7 @@ function ClassLegendDetail({
       {layer.slug === "health-trend" && (
         <p className="text-muted-foreground leading-snug">{t("legend.trendNote")}</p>
       )}
+      {layer.slug === "fire-susceptibility" && <SusceptibilityWarning />}
       {layer.slug === "fire-susceptibility" && (
         <p className="text-muted-foreground leading-snug">
           {t("legend.susceptibilityNote", {

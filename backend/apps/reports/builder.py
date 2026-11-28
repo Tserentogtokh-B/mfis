@@ -154,6 +154,15 @@ def context(aoi: Aoi, locale: str) -> dict[str, Any]:
                     if brief.get("confidence")
                     else ""
                 ),
+                "warning": (
+                    tx["pilot_warning"].format(
+                        auc=brief["pilot_warning"]["roc_auc"],
+                        lo=brief["pilot_warning"]["ci95"][0],
+                        hi=brief["pilot_warning"]["ci95"][1],
+                    )
+                    if brief.get("pilot_warning")
+                    else ""
+                ),
                 "validation": [
                     f"{v['key']}: {fmt_number(float(v['value']), 3)}"
                     + (

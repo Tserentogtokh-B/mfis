@@ -96,3 +96,40 @@ def test_year_balanced_weights_equalise_years() -> None:
     assert w[:9].sum() == pytest.approx(w[9:].sum())
     assert w.mean() == pytest.approx(1.0)
     assert (sample_weights(years, "none") == 1).all()
+
+
+def _report(pilot_ci: list[float]) -> dict[str, object]:
+    return {
+        "confidence": "low",
+        "meets_target": False,
+        "target_auc": 0.8,
+        "samples": {
+            "train": {"positives": 10, "negatives": 30},
+            "test": {"positives": 5, "negatives": 15, "years": [2024, 2026]},
+        },
+        "leave_year_out_train": {"roc_auc": 0.7},
+        "temporal_holdout": {
+            "roc_auc": 0.68,
+            "ci95": {"roc_auc": [0.62, 0.74]},
+            "pilot": {
+                "roc_auc": 0.16,
+                "ci95": {"roc_auc": pilot_ci},
+                "positives": 27,
+                "negatives": 81,
+            },
+        },
+    }
+
+
+def test_brief_warns_when_pilot_auc_is_below_chance() -> None:
+    from pipelines.models.registry import brief_m03
+
+    brief = brief_m03(_report([0.088, 0.258]))
+    assert brief["map_published"] is True  # region-wide CI is above 0.5
+    assert brief["pilot_warning"] == {
+        "roc_auc": 0.16,
+        "ci95": [0.088, 0.258],
+        "positives": 27,
+        "years": [2024, 2026],
+    }
+    assert brief_m03(_report([0.3, 0.62]))["pilot_warning"] is None  # CI reaches 0.5

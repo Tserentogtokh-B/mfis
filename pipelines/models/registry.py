@@ -123,6 +123,18 @@ def brief_m03(report: dict[str, Any]) -> dict[str, Any]:
             _item("loyo_roc_auc", report["leave_year_out_train"]["roc_auc"], n=n_train),
         ],
         "map_published": float(ho["ci95"]["roc_auc"][0]) > 0.5,
+        # User decision 2026-11-28: keep the pilot map visible but warn when the pilot holdout
+        # ranks fires significantly worse than chance (95 % CI entirely below 0.5).
+        "pilot_warning": (
+            {
+                "roc_auc": round(float(ho["pilot"]["roc_auc"]), 3),
+                "ci95": [round(float(v), 3) for v in ho["pilot"]["ci95"]["roc_auc"]],
+                "positives": int(ho["pilot"]["positives"]),
+                "years": [int(y) for y in report["samples"]["test"]["years"]],
+            }
+            if ho.get("pilot") and float(ho["pilot"]["ci95"]["roc_auc"][1]) < 0.5
+            else None
+        ),
     }
 
 

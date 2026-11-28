@@ -367,7 +367,9 @@
       "rmse_mg_ha": "RMSE, Mg/ha — 10 km block CV",
       "interval_coverage": "Coverage of the 90% band (CQR, cross-conformal)",
       "r2_block_means": "R² — 10 km block means (area level)"
-    }
+    },
+    "pilotWarningTitle": "Warning:",
+    "pilotWarning": "in the pilot, {n} fires of {from}–{to} occurred where the model ranked susceptibility low (ROC-AUC {auc}, 95% CI {lo}–{hi} < 0.5). Do not use this map alone for decisions; read it with live detections and the FWI, and have an expert check it."
   },
   "metricKeys": {
     "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)",

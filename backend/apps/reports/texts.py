@@ -32,6 +32,7 @@ TEXT: dict[str, dict[str, str]] = {
         "version": "Системийн хувилбар",
         "disclaimer": "Энэ нь шийдвэр дэмжих төсөл бөгөөд албан ёсны ой зохион байгуулалтын төлөвлөгөө биш. Мэргэжилтний баталгаажуулалт шаардлагатай.",
         "page": "Хуудас",
+        "pilot_warning": "Анхааруулга: туршилтын бүсэд мэдрэмтгий байдлын газрын зураг түймрийг санамсаргүйгээс муу эрэмбэлсэн (ROC-AUC {auc}, 95% CI {lo}–{hi}). Газрын зургийг ганцаараа шийдвэрт ашиглахгүй.",
     },
     "en": {
         "title": "Forest management report",
@@ -57,6 +58,7 @@ TEXT: dict[str, dict[str, str]] = {
         "version": "System version",
         "disclaimer": "This is a decision-support draft, not an official forest management plan. Expert review is required.",
         "page": "Page",
+        "pilot_warning": "Warning: in the pilot the susceptibility map ranked fires worse than chance (ROC-AUC {auc}, 95% CI {lo}–{hi}). Do not use the map alone for decisions.",
     },
 }
 

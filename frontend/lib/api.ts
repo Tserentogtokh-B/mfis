@@ -99,6 +99,15 @@ export const ModelBriefSchema = z.object({
   validation: z.array(ValidationItemSchema),
   reference_sample: z.object({ planned: z.number(), labelled: z.number() }).optional(),
   map_published: z.boolean(),
+  /** Pilot holdout significantly below chance (m03): the map stays, with this warning. */
+  pilot_warning: z
+    .object({
+      roc_auc: z.number(),
+      ci95: z.tuple([z.number(), z.number()]),
+      positives: z.number(),
+      years: z.tuple([z.number(), z.number()]),
+    })
+    .nullish(),
 });
 export type ModelBrief = z.infer<typeof ModelBriefSchema>;
 
