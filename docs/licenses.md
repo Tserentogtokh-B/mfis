@@ -14,7 +14,7 @@ GPL үйлчилгээг (PostGIS) зөвхөн тусдаа сервис бай
 | Python base | `python:3.13.15-slim-trixie` | PSF-2.0; GDAL (MIT), GEOS (LGPL-2.1), PROJ (MIT), Pango (LGPL) системийн сан |
 | Node base | `node:24.21-alpine` | MIT |
 | Суурь зураг | OpenFreeMap (tiles.openfreemap.org) | Өгөгдөл © OpenStreetMap (ODbL), OpenMapTiles схем |
-| Фонт | Noto Sans (Google Fonts) | SIL OFL 1.1 |
+| Фонт | Noto Sans, Noto Serif Display (Google Fonts, `next/font`) | SIL OFL 1.1 |
 
 ## Python (backend)
 
@@ -58,6 +58,12 @@ GPL үйлчилгээг (PostGIS) зөвхөн тусдаа сервис бай
 `terra-draw` 1.40 (MIT), `terra-draw-maplibre-gl-adapter` 1.5 (MIT), `@turf/area` 7.4 ба
 `@turf/bbox` 7.4 (MIT; `@turf/turf`-ийн модуль багцууд). Өгөгдөл: ESA WorldCover v200 tile
 (CC BY 4.0), JRC EFFIS/GWIS-ийн FWI ангийн босго (эшлэлтэй ашиглав).
+
+Нэмэгдсэн (2026-11-29, хэрэглэгчийн зөвшөөрлөөр): `lenis` 1.3.29 (MIT; нүүр хуудасны зөөлөн
+гүйлгээ), `motion` 14.14.0 (MIT; React-ийн animation), фонт Noto Serif Display (OFL 1.1). Hero
+зураг (Тэрэлж, Мэлхий хад) — хэрэглэгчийн өөрийн/эрхтэй зураг; зургийн одны зургууд нь түүний
+хэсгүүд (Gemini-ээр үүсгэсэн зураг нэмэгдвэл «AI-аар үүсгэсэн» гэж тэмдэглэнэ). 3D рельеф:
+Copernicus DEM GLO-30 (§4.3-ын мэдэгдэлтэй).
 
 
 | Сан | Хувилбар | Лиценз |

@@ -19,6 +19,7 @@ export const queryKeys = {
   fireStatus: ["fire-status"] as const,
   liveFires: (hours: number) => ["live-fires", hours] as const,
   glossary: ["glossary"] as const,
+  nationalStats: ["national-stats"] as const,
 };
 
 /** All AOIs; selects the pilot AOI once on first load. */
@@ -148,6 +149,14 @@ export function useFireSummary() {
   return useQuery({
     queryKey: queryKeys.fireSummary,
     queryFn: ({ signal }) => api.fireSummary(signal),
+  });
+}
+
+/** Country facts for the landing page. */
+export function useNationalStats() {
+  return useQuery({
+    queryKey: queryKeys.nationalStats,
+    queryFn: ({ signal }) => api.nationalStats(signal),
   });
 }
 

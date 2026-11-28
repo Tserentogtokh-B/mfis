@@ -32,7 +32,8 @@ docker compose up -d --build --wait
 
 | Үйлчилгээ | Хаяг |
 | --- | --- |
-| Самбар (Next.js) | http://localhost:3000 |
+| Нүүр хуудас (Next.js) | http://localhost:3000 |
+| Самбар | http://localhost:3000/mn/dashboard |
 | REST API | http://localhost:8100/api/v1/health |
 | API баримт (OpenAPI) | http://localhost:8100/api/docs/ |
 | TiTiler (растр хавтан) | http://localhost:8101/docs |

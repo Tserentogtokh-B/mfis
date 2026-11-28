@@ -36,7 +36,7 @@ function useToday(locale: "mn" | "en"): string {
 export type NavKey = "dashboard" | "reference" | "sources" | "glossary";
 
 const NAV: { key: NavKey; href: string }[] = [
-  { key: "dashboard", href: "/" },
+  { key: "dashboard", href: "/dashboard" },
   { key: "reference", href: "/reference" },
   { key: "sources", href: "/sources" },
   { key: "glossary", href: "/glossary" },
@@ -46,7 +46,7 @@ const NAV: { key: NavKey; href: string }[] = [
 export const navControl =
   "inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-[var(--nav-muted)] outline-none transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-foreground)] focus-visible:ring-3 focus-visible:ring-white/40";
 
-function LocaleSwitch() {
+export function LocaleSwitch() {
   const t = useTranslations("topbar");
   const locale = useLocale();
   const router = useRouter();
@@ -68,7 +68,7 @@ function LocaleSwitch() {
   );
 }
 
-function ThemeMenu() {
+export function ThemeMenu() {
   const t = useTranslations("topbar");
   const { theme, setTheme } = useTheme();
   return (

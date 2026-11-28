@@ -87,7 +87,7 @@ def tree_cover_metric(aoi: Aoi, brief: dict[str, Any] | None) -> dict[str, Any] 
     }
 
 
-def _loss_series(by_year: dict[str, float]) -> tuple[list[int], list[float]]:
+def loss_series(by_year: dict[str, float]) -> tuple[list[int], list[float]]:
     years = list(range(FIRST_LOSS_YEAR, FIRST_LOSS_YEAR + 25))
     return years, [round(float(by_year.get(str(y), 0.0)), 2) for y in years]
 
@@ -116,7 +116,7 @@ def tree_loss_metric(aoi: Aoi) -> dict[str, Any] | str | None:
             if 1 <= int(v) <= 25
         }
         method = f"Hansen GFC v1.13 lossyear shares, TiTiler histogram at ≤{MAX_SIZE} px"
-    years, values_ha = _loss_series(by_year)
+    years, values_ha = loss_series(by_year)
     total_ha = sum(values_ha)
     if total_ha <= 0:
         peak_mn = "Хорогдол бүртгэгдээгүй."

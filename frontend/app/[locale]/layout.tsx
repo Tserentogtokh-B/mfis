@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans } from "next/font/google";
+import { Noto_Sans, Noto_Serif_Display } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -14,6 +14,15 @@ const notoSans = Noto_Sans({
   subsets: ["latin", "cyrillic", "cyrillic-ext"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-noto-sans",
+  display: "swap",
+});
+
+/** Display serif for the landing page's large headings (Cyrillic incl. Ө, Ү; OFL licence). */
+const notoSerifDisplay = Noto_Serif_Display({
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  weight: ["300", "400", "500"],
+  style: ["normal", "italic"],
+  variable: "--font-noto-serif-display",
   display: "swap",
 });
 
@@ -45,8 +54,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={`${notoSans.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="bg-background text-foreground h-full overflow-hidden font-sans text-sm">
+    <html lang={locale} className={`${notoSans.variable} ${notoSerifDisplay.variable} antialiased`} suppressHydrationWarning>
+      <body className="bg-background text-foreground font-sans text-sm">
         <NextIntlClientProvider>
           <Providers>{children}</Providers>
         </NextIntlClientProvider>

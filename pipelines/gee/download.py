@@ -104,7 +104,10 @@ def download(
     def fetch(window: tuple[int, int, int, int]) -> tuple[tuple[int, int, int, int], np.ndarray]:
         path = cache / f"{window[0]}_{window[1]}.npy"
         if path.exists():
-            return window, np.load(path)
+            arr = np.load(path)
+            # A chunk cached with another chunk size (e.g. a --profile run) is refetched.
+            if arr.shape[1:] == (window[2], window[3]):
+                return window, arr
         arr = _request(image, grid, window, bands)
         tmp = path.with_suffix(".tmp.npy")
         np.save(tmp, arr)

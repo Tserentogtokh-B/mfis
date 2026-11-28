@@ -8,6 +8,8 @@ import { API_URL } from "./config";
 
 // ------------------------------------------------------------------ schemas
 
+export const ConfidenceSchema = z.enum(["high", "medium", "low"]);
+
 export const MetricSchema = z.object({
   key: z.string(),
   value: z.number(),
@@ -17,7 +19,7 @@ export const MetricSchema = z.object({
   interval: z
     .object({ level: z.number(), bounds: z.tuple([z.number(), z.number()]), kind: z.string() })
     .nullish(),
-  confidence: z.enum(["high", "medium", "low"]),
+  confidence: ConfidenceSchema,
   as_of: z.string(),
   method: z.string(),
   sources: z.array(z.string()).min(1),
@@ -93,7 +95,7 @@ export const ModelBriefSchema = z.object({
   name: z.string(),
   version: z.string(),
   trained_at: z.string(),
-  confidence: z.enum(["high", "medium", "low"]),
+  confidence: ConfidenceSchema,
   meets_target: z.boolean().nullable(),
   target: z.object({ key: z.string(), value: z.number() }).optional(),
   validation: z.array(ValidationItemSchema),
@@ -297,6 +299,78 @@ export const LiveFiresSchema = z.object({
 });
 export type LiveFires = z.infer<typeof LiveFiresSchema>;
 
+const Interval = z.tuple([z.number(), z.number()]);
+
+const AccuracyProductSchema = z.object({
+  key: z.enum(["mfis_rf", "worldcover", "hansen"]),
+  oa: z.number(),
+  oa_ci95: Interval.nullable(),
+  pa_forest: z.number(),
+  pa_forest_ci95: Interval.nullable(),
+});
+
+/** ``GET /stats/national`` — country facts for the landing page (all numbers from the API). */
+export const NationalStatsSchema = z.object({
+  tree_cover: z
+    .object({
+      name_mn: z.string(),
+      name_en: z.string(),
+      area_ha: z.number(),
+      value: z.number(),
+      unit: z.string(),
+      share: z.number(),
+      ci95: Interval.nullable(),
+      confidence: ConfidenceSchema,
+      as_of: z.string(),
+      sources: z.array(z.string()),
+      method: z.string(),
+    })
+    .nullable(),
+  loss: z
+    .object({
+      years: z.array(z.number()),
+      values_ha: z.array(z.number()),
+      value: z.number(),
+      unit: z.string(),
+      peak_year: z.number().nullable(),
+      peak_ha: z.number().nullable(),
+      ci95: Interval.nullable(),
+      confidence: ConfidenceSchema,
+      as_of: z.string(),
+      sources: z.array(z.string()),
+      method: z.string(),
+    })
+    .nullable(),
+  top_aimags: z.array(
+    z.object({
+      name_mn: z.string(),
+      name_en: z.string(),
+      tree_cover_ha: z.number(),
+      tree_share: z.number(),
+    }),
+  ),
+  accuracy: z
+    .object({
+      region_mn: z.string(),
+      region_en: z.string(),
+      n: z.number(),
+      interpreters: z.number(),
+      as_of: z.string(),
+      confidence: ConfidenceSchema,
+      method: z.string(),
+      products: z.array(AccuracyProductSchema),
+      forest_area: z.object({ value: z.number(), unit: z.string(), ci95: Interval }),
+    })
+    .nullable(),
+  outline: z
+    .object({
+      type: z.literal("MultiPolygon"),
+      coordinates: z.array(z.array(z.array(z.tuple([z.number(), z.number()])))),
+    })
+    .nullable(),
+});
+export type NationalStats = z.infer<typeof NationalStatsSchema>;
+
 /** Module 07 report job (``POST /aoi/{id}/report``, ``GET /jobs/{id}``). */
 export const ReportJobSchema = z.object({
   job_id: z.number(),
@@ -433,6 +507,8 @@ export const api = {
   liveFires: (hours: number, signal?: AbortSignal) =>
     request(`/fires/live?hours=${hours}`, LiveFiresSchema, { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
+  nationalStats: (signal?: AbortSignal) =>
+    request("/stats/national", NationalStatsSchema, { signal }),
   referenceSamples: (module: string, interpreter: "a" | "b", signal?: AbortSignal) =>
     request(`/reference/${module}/samples?interpreter=${interpreter}`, ReferenceSetSchema, {
       signal,

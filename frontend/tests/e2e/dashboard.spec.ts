@@ -9,8 +9,8 @@ async function toggleLayer(page: Page, name: string) {
 
 test.describe("dashboard", () => {
   test("defaults to Mongolian and shows the pilot AOI with its area", async ({ page }) => {
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/mn$/);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/mn\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Хэнтий — туршилтын бүс" })).toBeVisible();
     await expect(page.locator('[data-metric="aoi_area"]')).toContainText("га");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
@@ -21,7 +21,7 @@ test.describe("dashboard", () => {
   });
 
   test("module cards follow the §9.1 structure without invented numbers", async ({ page }) => {
-    await page.goto("/mn");
+    await page.goto("/mn/dashboard");
     const card = page.getByRole("region", { name: "Энэ бүсэд хэдэн га ой байна вэ?" });
     await expect(card).toBeVisible();
     // Empty CI database: "not computed" and no number; a local stack with results: "ready"
@@ -38,7 +38,7 @@ test.describe("dashboard", () => {
   });
 
   test("live feed status, draw tool and PDF report are available", async ({ page }) => {
-    await page.goto("/mn");
+    await page.goto("/mn/dashboard");
     // CI runs without the scheduler: the pill then says the feed is offline.
     await expect(page.getByText("Шууд", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Бүс зурах" })).toBeVisible();
@@ -46,7 +46,7 @@ test.describe("dashboard", () => {
   });
 
   test("region search selects a sum", async ({ page }) => {
-    await page.goto("/mn");
+    await page.goto("/mn/dashboard");
     await expect(page.getByRole("heading", { name: "Хэнтий — туршилтын бүс" })).toBeVisible();
     await page.keyboard.press("Control+k");
     await page.getByPlaceholder("Аймаг эсвэл сумын нэр…").fill("Дадал");
@@ -55,9 +55,9 @@ test.describe("dashboard", () => {
   });
 
   test("switches to English", async ({ page }) => {
-    await page.goto("/mn");
+    await page.goto("/mn/dashboard");
     await page.getByRole("button", { name: "Хэл солих" }).click();
-    await expect(page).toHaveURL(/\/en$/);
+    await expect(page).toHaveURL(/\/en\/dashboard$/);
     await expect(page.getByText("Pilot area", { exact: true })).toBeVisible();
   });
 
@@ -69,18 +69,32 @@ test.describe("dashboard", () => {
   });
 
   test("mobile: analysis opens in a bottom sheet @mobile", async ({ page }) => {
-    await page.goto("/mn");
+    await page.goto("/mn/dashboard");
     await page.getByRole("button", { name: "Шинжилгээ" }).last().click();
     const sheet = page.getByRole("dialog", { name: "Шинжилгээ" });
     await expect(sheet.getByRole("heading", { name: "Хэнтий — туршилтын бүс" })).toBeVisible();
   });
 });
 
+test("3D relief toggles MapLibre terrain from the national DEM (when registered)", async ({ page, request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
+  const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string }[];
+  test.skip(!layers.some((l) => l.slug === "terrain-dem"), "national DEM not built");
+  await page.goto("/mn/dashboard");
+  const on = page.getByRole("button", { name: "3D рельеф харуулах" });
+  await expect(on).toBeEnabled();
+  await on.click();
+  const off = page.getByRole("button", { name: "2D газрын зураг руу буцах" });
+  await expect(off).toHaveAttribute("aria-pressed", "true");
+  await off.click();
+  await expect(page.getByRole("button", { name: "3D рельеф харуулах" })).toHaveAttribute("aria-pressed", "false");
+});
+
 test("loss-year layer follows the timeline (when registered)", async ({ page, request }) => {
   const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
   const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string }[];
   test.skip(!layers.some((l) => l.slug === "loss-year"), "Hansen layer not built in this environment");
-  await page.goto("/mn");
+  await page.goto("/mn/dashboard");
   await toggleLayer(page, "Ой хорогдсон он");
   await expect(page.getByText("2025 он хүртэлх хорогдол")).toBeVisible();
   const slider = page.getByRole("slider");
@@ -94,7 +108,7 @@ test("NDVI shows only the selected year and says when a year has no data", async
   const layers = (await (await request.get(`${api}/layers`)).json()) as { slug: string; year: number | null }[];
   const years = layers.filter((l) => l.slug === "ndvi-summer").map((l) => l.year);
   test.skip(!years.includes(2025), "NDVI layers not built in this environment");
-  await page.goto("/mn");
+  await page.goto("/mn/dashboard");
   await toggleLayer(page, "NDVI (зуны композит)");
   await expect(page.getByText("2025 оны зуны композит (6/16–8/31)")).toBeVisible();
   await page.getByRole("slider").focus();
@@ -106,7 +120,7 @@ test("active fires list the selected year's detections (when loaded)", async ({ 
   const api = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8100/api/v1";
   const summary = (await (await request.get(`${api}/fires/summary`)).json()) as { total: number };
   test.skip(summary.total === 0, "FIRMS detections not loaded in this environment");
-  await page.goto("/mn");
+  await page.goto("/mn/dashboard");
   await toggleLayer(page, "Идэвхтэй гал (FIRMS)");
   await expect(page.getByText(/2025 он: .* илрэл|2025 онд илрэл бүртгэгдээгүй/)).toBeVisible();
   await expect(page.getByText(/NASA FIRMS \(LANCE \/ EOSDIS\)/).first()).toBeVisible();

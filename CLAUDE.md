@@ -21,7 +21,7 @@ Nov 26, 2026 · @Purevsuren
 **Контекст:**
 
 - FOREST200 хичээлийн төсөл; 4 хүнтэй баг (1 вэб, 3 өгөгдөл/ML); 16 долоо хоног.
-- 3D, Digital Twin, CesiumJS, Three.js-ийг ашиглахгүй. Хэлбэр нь 2D Geospatial Analytics Dashboard (Global Forest Watch, Google Earth Engine, ArcGIS-ээс санаа авна).
+- Digital Twin, CesiumJS, Three.js-ийг ашиглахгүй. Хэлбэр нь Geospatial Analytics Dashboard (Global Forest Watch, Google Earth Engine, ArcGIS-ээс санаа авна); MapLibre-ийн 3D рельеф (terrain)-ийг зөвшөөрнө (2026.11.29, §14).
 - Гол чиглэл: Computer Vision (ойг таних, өөрчлөлт), Data Science & AI (эрсдэл, доройтол), Forest Science (эрүүл мэнд, нөхөн сэргээлт), GIS & Web Engineering (бүгдийг газарзүйн өгөгдөлтэй нэгтгэх).
 
 **Үндсэн зарчим:**
@@ -554,6 +554,12 @@ AOI-д хязгаар тавь: хамгийн их талбай, оройн т�
   Hansen v1.13, гал FIRMS (шууд, 15 мин), өдрийн FWI (ERA5-Land, EFFIS/GWIS анги, дээд 2 анги
   нэгтгэсэн); S2 загварууд (01, 03 газрын зураг, 04, 06) туршилтын бүсэд үлдэнэ, бусад бүсэд
   «Хамрагдаагүй». Animation-ыг шинэ сангүй (CSS + MapLibre) хийнэ.
+- **Нүүр хуудас ба 3D (2026.11.29):** `/` нь тусдаа нүүр хуудас (scrollytelling: hero, 4 бүлэг,
+  зургийн од), самбар `/dashboard` руу шилжсэн. Hero-д хэрэглэгчийн өөрийн Тэрэлжийн зураг (эрхтэй);
+  Gemini-ээр сайжруулсан/AI зургийг «AI-аар үүсгэсэн» гэж тэмдэглэнэ. Нүүр хуудсанд `lenis`
+  (зөөлөн гүйлгээ) ба `motion` (MIT) ашиглана; `prefers-reduced-motion` үед унтарна. Тоо бүр
+  `GET /stats/national`-аас. Газрын зурагт MapLibre terrain (Copernicus DEM, 90 м, TiTiler
+  terrarium); Three.js, Cesium хориотой хэвээр.
 
 ### Хөгжүүлэлтийн орчин (Windows)
 

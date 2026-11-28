@@ -321,7 +321,7 @@ export function Labelling() {
   const total = set.data?.total ?? 0;
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <SiteHeader
         active="reference"
         stripRight={t("title")}

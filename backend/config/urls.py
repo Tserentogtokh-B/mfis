@@ -5,7 +5,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.analysis.reference import ReferenceLabelView, ReferenceSampleListView
-from apps.analysis.views import AoiSummaryView, ModelCardView
+from apps.analysis.views import AoiSummaryView, ModelCardView, NationalStatsView
 from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
 from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
 from apps.fires.views import FireListView, FireLiveView, FireStatusView, FireSummaryView
@@ -26,6 +26,7 @@ api_v1 = [
     path("jobs/<int:pk>", JobView.as_view(), name="job"),
     path("reports/<int:pk>/pdf", ReportPdfView.as_view(), name="report-pdf"),
     path("layers", LayerListView.as_view(), name="layers"),
+    path("stats/national", NationalStatsView.as_view(), name="stats-national"),
     path("fires", FireListView.as_view(), name="fires"),
     path("fires/summary", FireSummaryView.as_view(), name="fires-summary"),
     path("fires/live", FireLiveView.as_view(), name="fires-live"),

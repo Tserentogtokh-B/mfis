@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { Home, Maximize2, MousePointerClick } from "lucide-react";
+import { Home, Maximize2, Mountain, MousePointerClick } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import type { ErrorEvent, ExpressionSpecification, MapLayerMouseEvent } from "maplibre-gl";
 import { useTranslations } from "next-intl";
@@ -23,6 +23,7 @@ import { BrandMark } from "@/components/brand";
 import { DrawControl } from "@/components/map/draw-control";
 import { LiveFires } from "@/components/map/live-fires";
 import { ANCHORS, RasterLayers } from "@/components/map/raster-layers";
+import { TERRAIN_SLUG, useCogBounds, useTerrain } from "@/components/map/terrain";
 import { BASE_LAYERS } from "@/components/panels/layer-panel";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -110,6 +111,10 @@ export default function ForestMap() {
   }, [layers.data, activeSlugs, year]);
   const select = useSelectAdminUnit();
   const errorMessage = useErrorMessage();
+  const terrain3d = useDashboard((s) => s.terrain3d);
+  const setTerrain3d = useDashboard((s) => s.setTerrain3d);
+  const dem = layers.data?.find((l) => l.slug === TERRAIN_SLUG) ?? null;
+  const demBounds = useCogBounds(dem?.cog_path ?? null);
 
   // A basemap that never finishes loading (blocked tiles, WebGL failure) shows an error.
   useEffect(() => {
@@ -280,6 +285,18 @@ export default function ForestMap() {
   const visibility = showBoundaries ? "visible" : "none";
   const anchorsReady = loaded && labelLayerId !== undefined;
 
+  useTerrain(mapRef, {
+    ready: anchorsReady,
+    enabled: terrain3d,
+    cogPath: dem?.cog_path ?? null,
+    bounds: demBounds.data,
+    attribution: "Copernicus DEM GLO-30 © DLR e.V. / Airbus DS",
+    dark,
+    reduced,
+    beforeId: ANCHORS.base,
+    styleKey,
+  });
+
   return (
     <div className="bg-map-surface relative h-full w-full" role="region" aria-label={t("map.label")}>
       <MapGL
@@ -296,8 +313,10 @@ export default function ForestMap() {
         ]}
         minZoom={3}
         maxZoom={15}
-        dragRotate={false}
-        pitchWithRotate={false}
+        dragRotate={terrain3d}
+        pitchWithRotate={terrain3d}
+        touchPitch={terrain3d}
+        maxPitch={70}
         attributionControl={false}
         interactiveLayerIds={showBoundaries ? [SUM_FILL, AIMAG_FILL] : []}
         onMouseMove={onMouseMove}
@@ -451,7 +470,7 @@ export default function ForestMap() {
 
         {loaded && <LiveFires visible={liveOn} />}
 
-        <NavigationControl position="top-right" showCompass visualizePitch={false} />
+        <NavigationControl position="top-right" showCompass visualizePitch={terrain3d} />
         <ScaleControl position="bottom-left" unit="metric" maxWidth={120} />
         <AttributionControl position="bottom-right" compact />
 
@@ -494,6 +513,27 @@ export default function ForestMap() {
             <TooltipContent side="left">{t("map.home")}</TooltipContent>
           </Tooltip>
           {loaded && <DrawControl />}
+          {dem && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon-sm"
+                  variant={terrain3d ? "default" : "outline"}
+                  className={terrain3d ? "size-[29px] shadow-sm" : "bg-card size-[29px] shadow-sm"}
+                  aria-label={terrain3d ? t("map.terrainOff") : t("map.terrainOn")}
+                  aria-pressed={terrain3d}
+                  disabled={!demBounds.data}
+                  onClick={() => setTerrain3d(!terrain3d)}
+                >
+                  <Mountain aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-56">
+                {terrain3d ? t("map.terrainOff") : t("map.terrainOn")}
+                <span className="block opacity-80">{t("map.terrainHint")}</span>
+              </TooltipContent>
+            </Tooltip>
+          )}
         </div>
       </MapGL>
 

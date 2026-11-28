@@ -21,6 +21,9 @@ type DashboardState = {
   showBoundaries: boolean;
   /** Slugs of raster layers switched on in the layer panel. */
   activeLayers: string[];
+  /** 3D relief (MapLibre terrain from the national DEM). */
+  terrain3d: boolean;
+  setTerrain3d: (on: boolean) => void;
   toggleLayer: (slug: string) => void;
   setAoi: (id: number, bbox?: [number, number, number, number]) => void;
   setYear: (year: number) => void;
@@ -44,6 +47,8 @@ export const useDashboard = create<DashboardState>((set) => ({
   showBoundaries: true,
   // The live fire feed is on by default: the dashboard opens on what is burning now.
   activeLayers: ["live-fires"],
+  terrain3d: false,
+  setTerrain3d: (on) => set({ terrain3d: on }),
   toggleLayer: (slug) =>
     set((s) => ({
       activeLayers: s.activeLayers.includes(slug)

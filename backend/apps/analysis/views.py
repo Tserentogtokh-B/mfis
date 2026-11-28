@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.analysis.models import ModelRegistry
+from apps.analysis.national_stats import national_stats
 from apps.analysis.summary import build_summary
 from apps.aoi.models import Aoi
 from apps.common.exceptions import DomainError, DomainNotFoundError
@@ -48,3 +49,12 @@ class ModelCardView(APIView):
                 "card_md": model.card_md,
             }
         )
+
+
+class NationalStatsView(APIView):
+    """``GET /stats/national`` — country facts for the landing page."""
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        """Tree cover, loss series, top aimags and reference-sample accuracy."""
+        return Response(national_stats())
