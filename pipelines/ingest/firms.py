@@ -14,11 +14,17 @@
   holdout years only (``m03_risk.test_years``), cached under ``firms/region_m03/`` and written to
   ``firms/firms_region_m03.csv`` without the provisional forest flag (forest is tested in
   Earth Engine at sampling time).
+* ``--region national``: all of Mongolia (bounding box, then clipped to the country polygon)
+  from ``firms.first_date``, cached under ``firms/national/`` and written to
+  ``firms/firms_national.csv``. ``in_forest`` here follows the national tree-cover layer
+  (:func:`forest_at`): a detection is "in forest" when tree cover makes up at least half of its
+  375 m VIIRS footprint (majority rule on ESA WorldCover 2021, docs/methods.md 2b).
 
 Usage::
 
     python -m pipelines.ingest.firms
     python -m pipelines.ingest.firms --region m03
+    python -m pipelines.ingest.firms --region national
 """
 
 from __future__ import annotations
@@ -198,6 +204,76 @@ def treecover_at(
     return out
 
 
+VIIRS_FOOTPRINT_M = 375.0
+
+
+def forest_at(lons: np.ndarray, lats: np.ndarray, majority: float = 50.0) -> np.ndarray:
+    """True where tree cover is >= ``majority`` % of the VIIRS footprint around each point.
+
+    The footprint is the 375 m square centred on the detection, read from the national 30 m
+    tree-share COG (EPSG:6933, ``pipelines/layers/national.py``) as the mean of its cells.
+    Points outside the layer are False.
+    """
+    from pyproj import Transformer
+
+    from pipelines.layers.cog import cog_dir
+    from pipelines.layers.national import CRS, NODATA, SCALE_M
+
+    out = np.zeros(lons.shape, dtype=bool)
+    if lons.size == 0:
+        return out
+    path = cog_dir() / "national" / "tree_cover_2021.tif"
+    xs, ys = Transformer.from_crs("EPSG:4326", CRS, always_xy=True).transform(lons, lats)
+    half = round(VIIRS_FOOTPRINT_M / SCALE_M / 2)
+    with rasterio.open(path) as src:
+        rows, cols = rasterio.transform.rowcol(src.transform, xs, ys)
+        for i, (r, c) in enumerate(zip(rows, cols, strict=True)):
+            if not (0 <= r < src.height and 0 <= c < src.width):
+                continue
+            win = rasterio.windows.Window(c - half, r - half, 2 * half + 1, 2 * half + 1)
+            cells = src.read(1, window=win, boundless=True, fill_value=NODATA)
+            valid = cells[cells != NODATA]
+            out[i] = bool(valid.size) and float(valid.mean()) >= majority
+    return out
+
+
+def in_country(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Rows whose point lies inside Mongolia (geoBoundaries ADM0)."""
+    import json
+
+    from shapely import contains_xy
+    from shapely.geometry import shape
+
+    from pipelines.common.config import data_dir
+
+    fc = json.loads((data_dir() / "aoi" / "admin_units.geojson").read_text(encoding="utf-8"))
+    country = next(
+        shape(f["geometry"]) for f in fc["features"] if f["properties"]["level"] == "country"
+    )
+    if not rows:
+        return rows
+    lons = np.array([float(r["longitude"]) for r in rows])
+    lats = np.array([float(r["latitude"]) for r in rows])
+    keep = contains_xy(country, lons, lats)
+    return [r for r, k in zip(rows, keep, strict=True) if k]
+
+
+def national_bbox() -> tuple[float, float, float, float]:
+    """Bounding box of Mongolia plus ``firms.bbox_buffer_deg``."""
+    import json
+
+    from shapely.geometry import shape
+
+    from pipelines.common.config import data_dir
+
+    pad = float(load_config()["firms"]["bbox_buffer_deg"])
+    fc = json.loads((data_dir() / "aoi" / "admin_units.geojson").read_text(encoding="utf-8"))
+    minx, miny, maxx, maxy = next(
+        shape(f["geometry"]).bounds for f in fc["features"] if f["properties"]["level"] == "country"
+    )
+    return (minx - pad, miny - pad, maxx + pad, maxy + pad)
+
+
 def collect(
     key: str, bbox_t: tuple[float, float, float, float], cache: Path, first: date, last: date
 ) -> list[dict[str, str]]:
@@ -286,7 +362,9 @@ def write_table(rows: list[dict[str, str]], out_path: Path, forest: np.ndarray |
 def main() -> None:
     """Download, merge, flag and write the pilot (default) or m03 region fire table."""
     parser = argparse.ArgumentParser(description="NASA FIRMS VIIRS ingest")
-    parser.add_argument("--region", choices=["m03"], help="module 03 training region")
+    parser.add_argument(
+        "--region", choices=["m03", "national"], help="module 03 training region or Mongolia"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     key = os.environ.get("FIRMS_MAP_KEY", "").strip()
@@ -296,6 +374,18 @@ def main() -> None:
     cfg = load_config()
     pad = float(cfg["firms"]["bbox_buffer_deg"])
     today = date.today()
+    if args.region == "national":
+        bbox_t = national_bbox()
+        cache = reference_dir() / "firms" / "national"
+        first = date.fromisoformat(str(cfg["firms"]["first_date"]))
+        rows = in_country(collect(key, bbox_t, cache, first, today))
+        lons = np.array([float(r["longitude"]) for r in rows])
+        lats = np.array([float(r["latitude"]) for r in rows])
+        forest = forest_at(lons, lats)
+        out_path = reference_dir() / "firms" / "firms_national.csv"
+        write_table(rows, out_path, forest)
+        print(f"wrote {out_path}: {len(rows)} detections, {int(forest.sum())} in forest")
+        return
     if args.region == "m03":
         minx, miny, maxx, maxy = load_training_region().bounds
         bbox_t = (minx - pad, miny - pad, maxx + pad, maxy + pad)

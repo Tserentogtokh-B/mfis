@@ -36,19 +36,28 @@ TIMEOUT_S = 120
 PENDING_TTL = timedelta(minutes=10)
 
 
+ALL_BANDS = 0  # bidx value meaning "every band" (e.g. one band per day of a FWI season)
+
+
 def stat_key(bidx: int, categorical: bool) -> str:
-    """Cache key of one band request."""
+    """Cache key of one band request (``all`` for every band)."""
+    if bidx == ALL_BANDS:
+        return "all"
     return f"b{bidx}{'_cat' if categorical else ''}"
 
 
 def fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, Any] | None:
-    """One TiTiler statistics request (slow; call from the worker)."""
-    query = {
+    """One TiTiler statistics request (slow; call from the worker).
+
+    With ``bidx == ALL_BANDS`` the result is ``{"bands": [stats of band 1, band 2, ...]}``.
+    """
+    query: dict[str, Any] = {
         "url": f"file://{layer.cog_path}",
-        "bidx": bidx,
         "max_size": MAX_SIZE,
         "categorical": str(categorical).lower(),
     }
+    if bidx != ALL_BANDS:
+        query["bidx"] = bidx
     url = f"{settings.MFIS_TITILER_INTERNAL_URL}/cog/statistics?{urlencode(query)}"
     if not url.startswith(("http://", "https://")):
         msg = f"TiTiler URL must be http(s): {url}"
@@ -66,6 +75,8 @@ def fetch(layer: Layer, aoi: Aoi, bidx: int, categorical: bool) -> dict[str, Any
         log.warning("zonal statistics failed for %s / AOI %s: %s", layer.slug, aoi.pk, exc)
         return None
     stats = payload.get("properties", payload).get("statistics", {})
+    if bidx == ALL_BANDS:
+        return {"bands": [v for v in stats.values() if isinstance(v, dict)]}
     band = stats.get(f"b{bidx}")
     return band if isinstance(band, dict) else None
 

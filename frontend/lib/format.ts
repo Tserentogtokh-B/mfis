@@ -30,6 +30,7 @@ const UNIT_LABELS: Record<AppLocale, Record<string, string>> = {
     t_c_ha: "t C/га",
     count: "илрэл",
     z: "σ",
+    fwi: "FWI",
   },
   en: {
     ha: "ha",
@@ -40,6 +41,7 @@ const UNIT_LABELS: Record<AppLocale, Record<string, string>> = {
     t_c_ha: "t C/ha",
     count: "detections",
     z: "σ",
+    fwi: "FWI",
   },
 };
 
@@ -70,7 +72,7 @@ export function unitLabel(unit: string, locale: AppLocale = "mn"): string {
 }
 
 /** Default decimals per unit (anomaly z-scores need two). */
-const UNIT_DIGITS: Record<string, number> = { z: 2 };
+const UNIT_DIGITS: Record<string, number> = { z: 2, fwi: 1, mg_ha: 1 };
 
 /** Value + unit, e.g. "12,450 га" or "−0.44 σ". */
 export function formatQuantity(

@@ -77,7 +77,8 @@ services:
 
   worker:
     image: mfis-backend:dev
-    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+    # -B runs the beat schedule (live fire loading) inside this single worker.
+    command: ["celery", "-A", "config", "worker", "-B", "-s", "/tmp/celerybeat-schedule", "-l", "info", "--concurrency", "2"]
     environment:
       <<: *backend-env
       MFIS_RUN_MIGRATIONS: "0"
@@ -165,6 +166,22 @@ services:
 
   # One-off tools (not started by `docker compose up`):
   #   docker compose run --rm pipelines python -m pipelines.aoi.make_pilot_aoi
+  # Near-real-time jobs (FIRMS NRT every 15 min, daily FWI): pipelines/live/run.py.
+  scheduler:
+    build:
+      context: .
+      dockerfile: pipelines/Dockerfile
+    image: mfis-pipelines:dev
+    command: ["python", "-m", "pipelines.live.run"]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./pipelines:/app/pipelines
+      - ./data:/data
+      - ${MFIS_SECRETS_DIR:-./.secrets}/earthengine:/root/.config/earthengine
+    restart: unless-stopped
+
   pipelines:
     profiles: ["tools"]
     build:

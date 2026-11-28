@@ -89,7 +89,10 @@ jobs:
       # start_period (run 46106915421: backend "unhealthy" 3 s after start, healthy 16 s later);
       # one retry of the same command lets the healthchecks settle.
       - name: Start the full stack (one command)
-        run: docker compose up -d --build --wait || docker compose up -d --wait
+        # The scheduler (FIRMS / Earth Engine keys) is not part of the CI stack.
+        run: |
+          SERVICES="postgis valkey backend worker titiler martin frontend"
+          docker compose up -d --build --wait $SERVICES || docker compose up -d --wait $SERVICES
       - name: Stack status
         run: docker compose ps
       - name: Playwright

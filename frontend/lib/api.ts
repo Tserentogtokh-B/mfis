@@ -25,6 +25,16 @@ export const MetricSchema = z.object({
   explanation_en: z.string().optional(),
   /** Share of the AOI covered by the layer, present when below 0.99. */
   coverage: z.number().optional(),
+  /** Chart data (e.g. loss by year). */
+  series: z
+    .object({
+      x: z.array(z.union([z.number(), z.string()])),
+      y: z.array(z.number().nullable()),
+      unit: z.string(),
+      kind: z.enum(["bar", "line"]),
+      thresholds: z.array(z.number()).optional(),
+    })
+    .nullish(),
 });
 export type Metric = z.infer<typeof MetricSchema>;
 

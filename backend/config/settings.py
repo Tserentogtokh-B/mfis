@@ -162,6 +162,10 @@ CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 15 * 60
 CELERY_TIMEZONE = TIME_ZONE
+# Near-real-time fires: load the scheduler's NRT table every 2 minutes (apps.fires.live).
+CELERY_BEAT_SCHEDULE = {
+    "load-live-fires": {"task": "mfis.load_live_fires", "schedule": 120.0},
+}
 
 # ------------------------------------------------------------------ MFIS
 MFIS_VERSION = env("MFIS_VERSION", "0.1.0")

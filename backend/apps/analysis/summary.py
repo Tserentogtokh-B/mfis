@@ -15,14 +15,16 @@ derived from a sliver of a pilot raster.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.db.models.functions import ExtractYear
 from django.utils import timezone
 
 from apps.analysis.models import AnalysisRun, ModelRegistry
+from apps.analysis.national import fwi_metric, tree_cover_metric, tree_loss_metric
 from apps.aoi.models import Aoi
 from apps.common.estimators import synthetic_area
 from apps.common.modules import MODULES
@@ -81,7 +83,10 @@ def forest_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
         "ci95": None,
         "confidence": "medium",
         "as_of": agg["last"].date().isoformat(),
-        "method": "NASA FIRMS VIIRS 375 m (n/h); forest = Hansen treecover2000 >= 10 %",
+        "method": (
+            "NASA FIRMS VIIRS 375 m (n/h); forest = ESA WorldCover 2021 tree cover >= 50 % of"
+            " the 375 m footprint"
+        ),
         "sources": ["firms_viirs", "hansen_gfc"],
         "explanation_mn": (
             f"Хамгийн олон нь {top['year']} онд: {top['n']:,} илрэл ({share:.0%}). VIIRS нь үүл,"
@@ -115,6 +120,52 @@ def note_coverage(metric: dict[str, Any], share: float) -> dict[str, Any]:
         "coverage": round(share, 3),
         "explanation_mn": f"{metric.get('explanation_mn', '')} Бүсийн {pct}-д л өгөгдөл бий.",
         "explanation_en": f"{metric.get('explanation_en', '')} Data cover {pct} of the area.",
+    }
+
+
+RECENT_DAYS = 7
+
+
+def recent_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
+    """VIIRS detections (n/h) in the AOI during the last ``RECENT_DAYS`` days (NRT feed)."""
+    now = timezone.now()
+    qs = FireEvent.objects.filter(
+        geom__within=aoi.geom,
+        confidence__in=CONFIDENT_FIRES,
+        acq_datetime__gte=now - timedelta(days=RECENT_DAYS),
+    )
+    agg = qs.aggregate(
+        n=Count("id"),
+        forest=Count("id", filter=Q(in_forest=True)),
+        day=Count("id", filter=Q(acq_datetime__gte=now - timedelta(hours=24))),
+        last=Max("acq_datetime"),
+    )
+    latest = FireEvent.objects.aggregate(last=Max("acq_datetime"))["last"]
+    if latest is None or latest < now - timedelta(days=RECENT_DAYS):
+        return None  # the near-real-time feed is not running: no claim about recent days
+    n = int(agg["n"])
+    last_mn = last_en = ""
+    if agg["last"] is not None:
+        stamp = timezone.localtime(agg["last"]).strftime("%Y-%m-%d %H:%M")
+        last_mn = f" Сүүлийн илрэл: {stamp} (Улаанбаатарын цаг)."
+        last_en = f" Latest detection: {stamp} (Ulaanbaatar time)."
+    return {
+        "key": "recent_fire_detections",
+        "value": float(n),
+        "unit": "count",
+        "ci95": None,
+        "confidence": "medium",
+        "as_of": timezone.localtime(latest).date().isoformat(),
+        "method": "NASA FIRMS VIIRS NRT (NOAA-20/21, n/h), refreshed every 15 min",
+        "sources": ["firms_viirs"],
+        "explanation_mn": (
+            f"Сүүлийн {RECENT_DAYS} хоногт {n} илрэл, үүнээс ойд {agg['forest']}; сүүлийн"
+            f" 24 цагт {agg['day']}.{last_mn}"
+        ),
+        "explanation_en": (
+            f"{n} detections in the last {RECENT_DAYS} days, {agg['forest']} in forest;"
+            f" {agg['day']} in the last 24 h.{last_en}"
+        ),
     }
 
 
@@ -314,8 +365,9 @@ def forest_biomass_metric(aoi: Aoi) -> dict[str, Any] | str | None:
 
 # Measured metrics per module, in display order (the first is the card's headline number).
 MEASURED: dict[str, list[Callable[[Aoi], dict[str, Any] | str | None]]] = {
-    "m01": [forest_area_metric],
-    "m03": [forest_fire_metric],
+    "m01": [forest_area_metric, lambda aoi: tree_cover_metric(aoi, model_brief("m01"))],
+    "m02": [tree_loss_metric],
+    "m03": [forest_fire_metric, recent_fire_metric, fwi_metric],
     "m04": [forest_health_metric],
     "m06": [forest_biomass_metric],
 }

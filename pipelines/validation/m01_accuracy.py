@@ -41,6 +41,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from shapely.geometry import Point
 from sklearn.metrics import cohen_kappa_score
 
 from pipelines.common.config import load_config, reference_dir
@@ -127,12 +128,20 @@ def areal_cell_ha(year: int) -> float:
     return float(np.mean(cell_m2 / np.asarray(factors.areal_scale)) / 10_000)
 
 
-def hansen_report(
-    key: pd.DataFrame, labels: pd.DataFrame, design: dict[str, Any], hansen_forest: np.ndarray
+def product_report(
+    key: pd.DataFrame,
+    labels: pd.DataFrame,
+    design: dict[str, Any],
+    product_forest: np.ndarray,
+    definition: str,
 ) -> dict[str, Any]:
-    """Accuracy and forest area of the Hansen-based map from the module 01 sample (Stehman)."""
+    """Accuracy of another forest map (1/0 at each sample) from the module 01 sample (Stehman).
+
+    The strata are the module 01 classes, not the product's, so the stratified estimators of
+    Stehman (2014) are used instead of the Olofsson confusion-matrix formulas.
+    """
     final = labels[labels["status"].isin(["agreed", "resolved"])].merge(
-        key[["sample_id"]].assign(hansen=hansen_forest), on="sample_id"
+        key[["sample_id"]].assign(hansen=product_forest), on="sample_id"
     )
     strata = final["map_class"].astype(int).to_numpy()
     sizes = {h: float(n) for h, n in enumerate(design["mapped_pixels"])}
@@ -145,7 +154,7 @@ def hansen_report(
     ua = stratified_ratio(both, (han == 1).astype(float), strata, sizes)
     pa = stratified_ratio(both, (ref == 1).astype(float), strata, sizes)
     return {
-        "definition": "Hansen GFC v1.13 treecover2000 >= forest_treecover_min, no loss <= year",
+        "definition": definition,
         "n_used": len(final),
         "oa": round(agree.mean, 4),
         "oa_ci95": ci95(agree.mean, agree.se),
@@ -238,6 +247,26 @@ def hansen_at(key: pd.DataFrame, year: int) -> np.ndarray:
     return forest[np.asarray(rows), np.asarray(cols)].astype(int)
 
 
+def worldcover_at(key: pd.DataFrame) -> np.ndarray:
+    """WorldCover 2021 tree class (1/0) at each sample, from the downloaded 10 m tiles."""
+    import rasterio
+    from shapely.geometry import MultiPoint
+
+    from pipelines.layers.national import TREE_CLASS, fetch_worldcover, tile_box
+
+    pts = list(zip(key["lon"].to_numpy(), key["lat"].to_numpy(), strict=True))
+    out = np.zeros(len(pts), dtype=int)
+    for path in fetch_worldcover(MultiPoint(pts).envelope.buffer(0.01)):
+        tile = tile_box(path.stem)
+        inside = [i for i, (x, y) in enumerate(pts) if tile.contains(Point(x, y))]
+        if not inside:
+            continue
+        with rasterio.open(path) as src:
+            values = [v[0] for v in src.sample([pts[i] for i in inside])]
+        out[inside] = (np.asarray(values) == TREE_CLASS).astype(int)
+    return out
+
+
 def main() -> None:
     """Compile labels and write ``accuracy.json`` next to the sample."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -259,7 +288,16 @@ def main() -> None:
     design["cell_ha_ellipsoid"] = areal_cell_ha(year)
     report = accuracy_report(labels, design)
     if report.get("complete"):
-        report["hansen_accuracy"] = hansen_report(key, labels, design, hansen_at(key, year))
+        report["hansen_accuracy"] = product_report(
+            key,
+            labels,
+            design,
+            hansen_at(key, year),
+            "Hansen GFC v1.13 treecover2000 >= forest_treecover_min, no loss <= year",
+        )
+        report["worldcover_accuracy"] = product_report(
+            key, labels, design, worldcover_at(key), "ESA WorldCover v200 2021 class 10 (tree)"
+        )
     if single:
         report["interpreters"] = {
             "n_interpreters": 1,

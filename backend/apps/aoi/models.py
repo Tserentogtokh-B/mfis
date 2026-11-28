@@ -59,3 +59,25 @@ class Aoi(models.Model):
 
     def __str__(self) -> str:
         return self.name_mn
+
+
+class AdminStat(models.Model):
+    """National statistics of one admin unit (``pipelines/layers/national.py``).
+
+    ``stats_json``: ``area_ha``, ``tree_cover_ha`` (ESA WorldCover 2021, sum of 30 m cell
+    shares) and ``loss_ha_by_year`` (Hansen GFC v1.13), computed at full resolution in the
+    equal-area projection EPSG:6933.
+    """
+
+    admin_unit = models.OneToOneField(
+        AdminUnit, on_delete=models.CASCADE, related_name="national_stat"
+    )
+    stats_json = models.JSONField(default=dict)
+    source = models.CharField(max_length=200, blank=True, default="")
+    computed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "admin_stat"
+
+    def __str__(self) -> str:
+        return f"stat:{self.admin_unit_id}"

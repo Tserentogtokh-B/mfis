@@ -87,8 +87,11 @@ datasets:
     title: ESA WorldCover 10 m (2020 v100, 2021 v200)
     provider: ESA WorldCover consortium
     gee_id: [ESA/WorldCover/v100, ESA/WorldCover/v200]
+    # v200 (2021) 3x3 degree tiles on the ESA open-data bucket (checked 2026-11-28, HTTP 200),
+    # used for the national tree-cover layer without Earth Engine (pipelines/layers/national.py).
+    http_tiles: https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif
     resolution_m: 10
-    modules: [m01]
+    modules: [m01, national]
     license: CC BY 4.0
     attribution: "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2020/2021) processed by ESA WorldCover consortium."
     notes: Overall accuracy ~77%; labels must be cleaned before training.

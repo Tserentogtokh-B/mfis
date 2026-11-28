@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from django.contrib.gis.geos import Polygon
 from django.db.models import Count, Max, Min, Q, QuerySet
 from django.db.models.functions import ExtractYear
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
@@ -15,10 +17,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.exceptions import DomainError
+from apps.fires.live import read_status
 from apps.fires.models import FireEvent
 from apps.fires.serializers import FireEventSerializer
 
 MAX_FEATURES = 5000
+MAX_LIVE_HOURS = 14 * 24
 BBOX_PARTS = 4
 
 
@@ -61,7 +65,71 @@ class FireSummaryView(APIView):
                 "sources": sources,
                 "first": span["first"],
                 "last": span["last"],
-                "in_forest_method": "provisional: Hansen v1.13 treecover2000 >= 10 %",
+                "in_forest_method": (
+                    "ESA WorldCover 2021 tree cover >= 50 % of the 375 m VIIRS footprint"
+                ),
+            }
+        )
+
+
+class FireLiveView(APIView):
+    """``GET /fires/live?hours=`` — recent detections (GeoJSON) for the live map layer."""
+
+    @extend_schema(
+        parameters=[OpenApiParameter("hours", int, description="1-336, default 168")],
+        responses={200: dict},
+    )
+    def get(self, request: Request) -> Response:
+        """Detections of the last ``hours`` hours, newest first (max 5,000)."""
+        try:
+            hours = int(request.query_params.get("hours", "168"))
+        except ValueError as exc:
+            raise DomainError("bad_hours", "hours must be an integer") from exc
+        hours = min(max(hours, 1), MAX_LIVE_HOURS)
+        now = timezone.now()
+        qs = FireEvent.objects.filter(acq_datetime__gte=now - timedelta(hours=hours))
+        features = [
+            {
+                "type": "Feature",
+                "id": e.pk,
+                "geometry": {"type": "Point", "coordinates": [e.geom.x, e.geom.y]},
+                "properties": {
+                    "source": e.source,
+                    "acq_datetime": e.acq_datetime.isoformat(),
+                    "confidence": e.confidence,
+                    "frp": e.frp,
+                    "in_forest": e.in_forest,
+                    "age_h": round((now - e.acq_datetime).total_seconds() / 3600, 1),
+                },
+            }
+            for e in qs.order_by("-acq_datetime")[:MAX_FEATURES]
+        ]
+        return Response({"type": "FeatureCollection", "features": features})
+
+
+class FireStatusView(APIView):
+    """``GET /fires/status`` — freshness of the near-real-time feed."""
+
+    @extend_schema(responses={200: dict})
+    def get(self, request: Request) -> Response:
+        """Scheduler state plus 24 h / 7 day counts from the database."""
+        now = timezone.now()
+        day, week = now - timedelta(hours=24), now - timedelta(days=7)
+        counts = FireEvent.objects.aggregate(
+            last=Max("acq_datetime"),
+            day=Count("id", filter=Q(acq_datetime__gte=day)),
+            day_forest=Count("id", filter=Q(acq_datetime__gte=day, in_forest=True)),
+            week=Count("id", filter=Q(acq_datetime__gte=week)),
+            week_forest=Count("id", filter=Q(acq_datetime__gte=week, in_forest=True)),
+        )
+        status = read_status()
+        return Response(
+            {
+                "now": now.isoformat(),
+                "latest_detection": counts["last"],
+                "counts": {k: counts[k] for k in ("day", "day_forest", "week", "week_forest")},
+                "firms": status.get("firms"),
+                "fwi": status.get("fwi"),
             }
         )
 

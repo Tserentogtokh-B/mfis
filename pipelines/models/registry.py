@@ -79,6 +79,7 @@ def brief_m01(report: dict[str, Any]) -> dict[str, Any]:
             "confusion": accuracy["confusion_rows_map_cols_reference"],
             "cell_ha": accuracy.get("cell_ha", design.get("pixel_ha")),
             "hansen_accuracy": accuracy.get("hansen_accuracy"),
+            "worldcover_accuracy": accuracy.get("worldcover_accuracy"),
         }
     return {
         "confidence": accuracy.get("confidence", "low"),

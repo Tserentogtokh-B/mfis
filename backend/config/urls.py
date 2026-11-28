@@ -8,7 +8,7 @@ from apps.analysis.reference import ReferenceLabelView, ReferenceSampleListView
 from apps.analysis.views import AoiSummaryView, ModelCardView
 from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
 from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
-from apps.fires.views import FireListView, FireSummaryView
+from apps.fires.views import FireListView, FireLiveView, FireStatusView, FireSummaryView
 from apps.layers.views import LayerListView
 
 api_v1 = [
@@ -24,6 +24,8 @@ api_v1 = [
     path("layers", LayerListView.as_view(), name="layers"),
     path("fires", FireListView.as_view(), name="fires"),
     path("fires/summary", FireSummaryView.as_view(), name="fires-summary"),
+    path("fires/live", FireLiveView.as_view(), name="fires-live"),
+    path("fires/status", FireStatusView.as_view(), name="fires-status"),
     path("models/<str:module>/card", ModelCardView.as_view(), name="model-card"),
     path(
         "reference/<str:module>/samples",

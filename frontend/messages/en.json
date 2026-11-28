@@ -341,7 +341,11 @@
     "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)",
     "forest_ndvi_z": "Summer forest NDVI anomaly (latest year)",
     "forest_agb": "Mean forest above-ground biomass",
-    "forest_area": "Forest area (adjusted with the reference sample)"
+    "forest_area": "Forest area (adjusted with the reference sample)",
+    "tree_cover_area": "Tree-cover area (ESA WorldCover 2021)",
+    "tree_cover_loss": "Tree-cover loss 2001–2025 (Hansen)",
+    "recent_fire_detections": "Active fires, last 7 days (live)",
+    "fwi_latest": "Fire Weather Index (FWI), latest in-season day"
   },
   "reference": {
     "title": "Reference sample labelling — forest / non-forest",

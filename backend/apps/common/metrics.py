@@ -27,6 +27,9 @@ class MetricSerializer(serializers.Serializer[dict[str, Any]]):
     sources = serializers.ListField(child=serializers.CharField(), min_length=1)
     # Optional non-CI interval, e.g. {"level": 0.9, "bounds": [a, b], "kind": "area_mean"}.
     interval = serializers.DictField(required=False, allow_null=True)
+    # Optional chart data, e.g. {"x": [2001, ...], "y": [...], "unit": "ha", "kind": "bar"}.
+    series = serializers.DictField(required=False, allow_null=True)
+    coverage = serializers.FloatField(required=False, min_value=0, max_value=1)
     explanation_mn = serializers.CharField(allow_blank=True, required=False)
     explanation_en = serializers.CharField(allow_blank=True, required=False)
 

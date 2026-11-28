@@ -243,8 +243,8 @@ def reference_section(year: int) -> list[str]:
         f" ({_ci(acc, 'producers_ci95')}), F1 {acc['f1_forest']:.3f} (Olofsson 2014 eq. 5–7).",
         f"- Ойн талбай {acc['forest_area_ha']:,.0f} га (95% CI {a_lo:,.0f}–{a_hi:,.0f}),"
         f" зураглагдсан нийт {acc['total_mapped_ha']:,.0f} га.",
-        f"- Талбай: UTM-ийн талбайн масштабаар засварласан нүдний талбай {acc.get('cell_ha', 0.09):.6f} га"
-        " (900 м² / k²).",
+        "- Талбай: UTM-ийн талбайн масштабаар засварласан нүдний талбай"
+        f" {acc.get('cell_ha', 0.09):.6f} га (900 м² / k²).",
         f"- Алдааны матриц (мөр = зураг, багана = лавлах; 0 ой бус, 1 ой):"
         f" {acc['confusion_rows_map_cols_reference']}.",
         f"- Итгэлийн түвшин: {CONFIDENCE_MN.get(acc['confidence'], acc['confidence'])}.",

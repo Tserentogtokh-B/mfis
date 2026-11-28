@@ -1,4 +1,9 @@
-"""Load ``data/reference/firms/firms_aoi.csv`` (pipelines.ingest.firms) into ``fire_event``."""
+"""Load the FIRMS archive table (pipelines.ingest.firms) into ``fire_event``.
+
+Default file: ``firms_national.csv`` (all of Mongolia) when present, else the pilot's
+``firms_aoi.csv``. Rows are upserted; ``--replace`` empties the table first (needed when the
+``in_forest`` definition changes). Near-real-time rows come from ``apps.fires.live``.
+"""
 
 from __future__ import annotations
 
@@ -31,6 +36,16 @@ def parse_row(row: dict[str, str]) -> FireEvent:
     )
 
 
+def upsert(batch: list[FireEvent]) -> None:
+    """Insert new detections; refresh confidence, FRP and the forest flag of known ones."""
+    FireEvent.objects.bulk_create(
+        batch,
+        update_conflicts=True,
+        unique_fields=["source", "acq_datetime", "geom"],
+        update_fields=["confidence", "frp", "in_forest"],
+    )
+
+
 class Command(BaseCommand):
     """Replace all fire events with the contents of the CSV (idempotent)."""
 
@@ -38,12 +53,13 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: CommandParser) -> None:
         """CLI arguments."""
+        firms = settings.MFIS_DATA_DIR / "reference" / "firms"
+        national = firms / "firms_national.csv"
         parser.add_argument(
-            "--path",
-            type=Path,
-            default=settings.MFIS_DATA_DIR / "reference" / "firms" / "firms_aoi.csv",
+            "--path", type=Path, default=national if national.exists() else firms / "firms_aoi.csv"
         )
         parser.add_argument("--if-empty", action="store_true", help="Skip when rows exist.")
+        parser.add_argument("--replace", action="store_true", help="Delete all rows first.")
 
     @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
@@ -55,16 +71,17 @@ class Command(BaseCommand):
         if not path.exists():
             self.stdout.write(f"{path} not found; no fire events loaded")
             return
-        FireEvent.objects.all().delete()
+        if options["replace"]:
+            FireEvent.objects.all().delete()
         batch: list[FireEvent] = []
         total = 0
         with path.open(encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
                 batch.append(parse_row(row))
                 if len(batch) >= BATCH:
-                    FireEvent.objects.bulk_create(batch, ignore_conflicts=True)
+                    upsert(batch)
                     total += len(batch)
                     batch = []
-        FireEvent.objects.bulk_create(batch, ignore_conflicts=True)
+        upsert(batch)
         total += len(batch)
         self.stdout.write(self.style.SUCCESS(f"loaded {total} fire events from {path}"))

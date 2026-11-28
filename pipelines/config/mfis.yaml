@@ -44,10 +44,25 @@ firms:                          # phase 1d ingest (NASA FIRMS area API)
   quota_fraction: 0.7           # pause above 70 % of 5,000 transactions / 10 min (a 5-day request ~8)
   workers: 4                    # concurrent requests
 
+live:                           # scheduler service (pipelines/live/run.py)
+  firms_interval_min: 15        # NRT refresh; FIRMS publishes ~3 h after overpass
+  firms_days: 2                 # each refresh re-reads yesterday and today (late arrivals)
+  fwi_hour_utc: 6               # daily FWI extension after this hour (ERA5-Land lags ~5 days)
+
 fwi:                            # phase 1e: ERA5-Land noon inputs -> CFFWIS (§7.4)
   first_date: "2011-10-01"      # start-up period before the 2012 training years
   last_date: "2026-11-15"       # ERA5-Land latency ~5 days (latest hour seen 2026-11-20)
   bbox_buffer_deg: 0.2
+
+fwi_national:                   # national daily FWI (pipelines/features/fwi_national.py)
+  first_year: 2024              # seasons kept as yearly COGs (one band per day)
+  bbox_buffer_deg: 0.2
+  classes:
+    # EFFIS/GWIS fire danger classes, same for all countries: low < 11.2, moderate 11.2-21.3,
+    # high 21.3-38.0, very high 38.0-50.0, extreme 50.0-70.0, very extreme > 70. The last two
+    # are merged (user decision 2026-11-28) for the 5 x 5 danger matrix of §7.4.
+    bounds: [11.2, 21.3, 38.0, 50.0]
+    source: "JRC EFFIS / GWIS fire danger forecast, https://forest-fire.emergency.copernicus.eu/about-effis/technical-background/fire-danger-forecast (read 2026-11-28)"
 
 landsat:                        # gap filling of S2 NDVI for 2017-2018 (phase 1c)
   collection: LANDSAT/LC08/C02/T1_L2   # OLI only: one sensor for calibration and filling

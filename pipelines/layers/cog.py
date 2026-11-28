@@ -53,6 +53,8 @@ class LayerRecord:
     date_start: str | None = None
     date_end: str | None = None
     sha256: str = ""
+    # Where the COG holds data: "pilot" (default) or "national" (backend Layer.extent_name).
+    extent: str = "pilot"
 
 
 def cog_dir() -> Path:
