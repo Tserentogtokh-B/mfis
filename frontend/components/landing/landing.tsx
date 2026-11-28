@@ -6,7 +6,7 @@ import Lenis from "lenis";
 import { ArrowRight } from "lucide-react";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { preload } from "react-dom";
 
 import { BrandMark } from "@/components/brand";
@@ -16,11 +16,25 @@ import { Hero } from "@/components/landing/hero";
 import { Preloader } from "@/components/landing/preloader";
 import { LocaleSwitch, navControl, ThemeMenu } from "@/components/layout/site-header";
 import { Link, useRouter } from "@/i18n/navigation";
+import { HERO, HERO_TALL_QUERY } from "@/lib/landing";
 import { useNationalStats } from "@/lib/queries";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
-const HERO_SRC = "/images/landing/hero.webp";
+function subscribeHero(onChange: () => void): () => void {
+  const mql = window.matchMedia(HERO_TALL_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+/** The hero photo this screen shows (the preloader waits for it). */
+function useHeroSrc(): string {
+  return useSyncExternalStore(
+    subscribeHero,
+    () => (window.matchMedia(HERO_TALL_QUERY).matches ? HERO.tall.src : HERO.wide.src),
+    () => HERO.wide.src,
+  );
+}
 
 /** Lenis smooth, inertial scrolling for the landing page only (off under reduced motion). */
 function useSmoothScroll(enabled: boolean): void {
@@ -125,7 +139,9 @@ export function Landing() {
   const stats = useNationalStats();
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  preload(HERO_SRC, { as: "image", fetchPriority: "high" });
+  const heroSrc = useHeroSrc();
+  preload(HERO.wide.src, { as: "image", fetchPriority: "high", media: `not all and ${HERO_TALL_QUERY}` });
+  preload(HERO.tall.src, { as: "image", fetchPriority: "high", media: HERO_TALL_QUERY });
   useSmoothScroll(!reduced);
   const onReady = useCallback(() => setReady(true), []);
 
@@ -156,7 +172,7 @@ export function Landing() {
       >
         {t("skip")}
       </a>
-      <Preloader src={HERO_SRC} onDone={onReady} />
+      <Preloader src={heroSrc} onDone={onReady} />
       <LandingNav onEnter={enter} />
       <main>
         <Hero ready={ready} />

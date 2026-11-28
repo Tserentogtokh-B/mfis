@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { EASE_OUT } from "@/components/landing/motion-primitives";
 import { Link } from "@/i18n/navigation";
-import { coverBox, HERO_ASPECT, HERO_FOCUS_X, offsetWithin } from "@/lib/landing";
+import { coverBox, HERO, HERO_TALL_QUERY, offsetWithin } from "@/lib/landing";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 /**
@@ -31,8 +31,8 @@ export function Hero({ ready }: { ready: boolean }) {
     const title = titleRef.current;
     if (!hero || !title) return;
     const layout = () => {
-      const focusX = hero.offsetWidth < 768 ? HERO_FOCUS_X : 0.5;
-      const box = coverBox(hero.offsetWidth, hero.offsetHeight, HERO_ASPECT, focusX, 0.5);
+      const photo = window.matchMedia(HERO_TALL_QUERY).matches ? HERO.tall : HERO.wide;
+      const box = coverBox(hero.offsetWidth, hero.offsetHeight, photo.aspect, photo.focusX, 0.5);
       hero.style.setProperty("--bw", `${box.width}px`);
       hero.style.setProperty("--bh", `${box.height}px`);
       hero.style.setProperty("--bx", `${box.x}px`);
@@ -82,7 +82,7 @@ export function Hero({ ready }: { ready: boolean }) {
       <motion.h1
         ref={titleRef}
         id="hero-title"
-        className="hero-title absolute inset-x-0 top-[30%] flex flex-wrap justify-center gap-x-[0.22em] px-[3vw] text-center leading-[0.86] sm:top-[33%]"
+        className="hero-title absolute inset-x-0 top-[37%] flex flex-wrap justify-center gap-x-[0.22em] px-[3vw] text-center leading-[0.86] sm:top-[33%]"
         style={{ y: titleY }}
       >
         <span className="sr-only">{t("title")}</span>

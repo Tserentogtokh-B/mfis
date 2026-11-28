@@ -14,16 +14,17 @@ import { cn } from "@/lib/utils";
  * section is pinned, scrolling flies the camera through them (CSS 3D transforms, no WebGL).
  */
 export const PHOTOS = [
-  { key: "rock", src: "/images/landing/detail-rock.webp", x: -30, y: -18, z: 0, w: 26 },
-  { key: "larch", src: "/images/landing/detail-larch.webp", x: 28, y: -24, z: -500, w: 24 },
-  { key: "ridge", src: "/images/landing/detail-ridge.webp", x: -6, y: 30, z: -950, w: 30 },
-  { key: "valley", src: "/images/landing/detail-valley.webp", x: 34, y: 22, z: -1400, w: 22 },
-  { key: "slope", src: "/images/landing/detail-slope.webp", x: -34, y: 24, z: -1850, w: 22 },
-  { key: "foreground", src: "/images/landing/detail-foreground.webp", x: 6, y: -30, z: -2300, w: 26 },
-  { key: "camp", src: "/images/landing/detail-camp.webp", x: -24, y: -4, z: -2750, w: 28 },
+  { key: "taiga", src: "/images/landing/ai-taiga.webp", x: -30, y: -16, z: 0, w: 28 },
+  { key: "pine", src: "/images/landing/ai-pine.webp", x: 29, y: -20, z: -450, w: 17 },
+  { key: "smoke", src: "/images/landing/ai-smoke.webp", x: -4, y: 28, z: -900, w: 26 },
+  { key: "birch", src: "/images/landing/ai-birch.webp", x: 33, y: 18, z: -1350, w: 16 },
+  { key: "ranger", src: "/images/landing/ai-ranger.webp", x: -33, y: 20, z: -1800, w: 16 },
+  { key: "seedling", src: "/images/landing/ai-seedling.webp", x: 8, y: -28, z: -2250, w: 24 },
+  { key: "snow", src: "/images/landing/ai-snow.webp", x: -22, y: -4, z: -2700, w: 26 },
+  { key: "river", src: "/images/landing/ai-river.webp", x: 24, y: 6, z: -3150, w: 26 },
 ] as const;
 
-const TRAVEL = 3400; // px the camera moves through the field
+const TRAVEL = 3900; // px the camera moves through the field (the last photo passes it)
 
 type Photo = (typeof PHOTOS)[number];
 

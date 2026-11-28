@@ -506,7 +506,7 @@
       "subtitle": "Satellite imagery, GIS and AI measure forest resources, change and risk to support decisions.",
       "cta": "Open the dashboard",
       "scroll": "Scroll down",
-      "photo": "Larch forest near Turtle Rock, Terelj"
+      "photo": "Larch forest near Turtle Rock, Terelj · restored with Gemini"
     },
     "chapter": "Chapter {n}",
     "source": "Source: {source} · {date}",
@@ -561,15 +561,16 @@
       "cta": "Open the dashboard",
       "sources": "Sources",
       "glossary": "Glossary",
-      "credit": "Photos: details of the Terelj photograph",
+      "credit": "Photos: AI-generated (Google Gemini) — not real places",
       "alt": {
-        "rock": "Turtle Rock in front of larch forest",
-        "larch": "Larch forest on a mountain slope",
-        "ridge": "Peaks of the Khentii range",
-        "valley": "A dirt road winding through the valley",
-        "slope": "A forested slope in sunlight",
-        "foreground": "Larches in the foreground",
-        "camp": "A ger camp in the valley"
+        "taiga": "Autumn larch taiga with a winding river, from above",
+        "pine": "An old Siberian pine on a rocky slope",
+        "smoke": "Wildfire smoke rising behind a forested ridge",
+        "birch": "A birch grove with yellow autumn leaves",
+        "ranger": "A forest ranger checking a map on a tablet at the forest edge",
+        "seedling": "Hands planting a larch seedling",
+        "snow": "Snow-covered taiga at dawn",
+        "river": "A mountain river winding through forest"
       }
     },
     "footer": {

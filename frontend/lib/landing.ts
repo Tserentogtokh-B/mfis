@@ -3,11 +3,18 @@
  * projection and chart scaling. Kept free of React so they are unit-tested.
  */
 
-/** Natural aspect ratio (width / height) of `public/images/landing/hero.webp`. */
-export const HERO_ASPECT = 2400 / 1192;
+/**
+ * Hero photos (the user's Terelj photograph restored with Gemini): a 21:9 version for wide
+ * screens and a 9:16 version for phones in portrait. `aspect` = width / height of the file;
+ * `focusX` keeps Turtle Rock in view when the sides are cropped.
+ */
+export const HERO = {
+  wide: { src: "/images/landing/hero.webp", aspect: 1584 / 672, focusX: 0.6 },
+  tall: { src: "/images/landing/hero-tall.webp", aspect: 768 / 1376, focusX: 0.55 },
+} as const;
 
-/** Horizontal focus of the hero photo (Turtle Rock sits at ~65 % of the width). */
-export const HERO_FOCUS_X = 0.62;
+/** Media query that selects the tall hero photo (mirrored in globals.css). */
+export const HERO_TALL_QUERY = "(max-width: 767px) and (orientation: portrait)";
 
 export type CoverBox = { width: number; height: number; x: number; y: number };
 

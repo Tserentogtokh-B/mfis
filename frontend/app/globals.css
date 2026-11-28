@@ -387,11 +387,17 @@
   --hero-url: url("/images/landing/hero.webp");
   background: #1f3b2a;
 }
+/* Phones in portrait get the 9:16 photo (HERO_TALL_QUERY in lib/landing.ts). */
+@media (max-width: 767px) and (orientation: portrait) {
+  .landing-hero {
+    --hero-url: url("/images/landing/hero-tall.webp");
+  }
+}
 .hero-photo {
   background-image: var(--hero-url);
   background-repeat: no-repeat;
   background-size: cover;
-  background-position: 62% 50%;
+  background-position: 60% 50%;
 }
 .landing-hero[data-measured] .hero-photo {
   background-size: var(--bw) var(--bh);
