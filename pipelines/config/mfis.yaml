@@ -200,6 +200,7 @@ m06_carbon:                     # §7.7 (phase 5 module, built on user request 2
     min_child_weight: 5
   interval: [0.05, 0.95]        # §7.7: 90 % band from quantile regression
   block_min_footprints: 30      # blocks with fewer footprints are left out of block-mean skill
+  monte_carlo_draws: 10000      # §7.7: N = 10,000 for the pilot total (area x mean AGB)
   carbon_fraction: 0.47         # §7.7 CF
   root_shoot_ratio: null        # тодруулах: R needs a cited source (§7.7); BGB not computed yet
   # PROPOSAL (not used until approved): IPCC 2006 Guidelines, Vol. 4, Ch. 4, Table 4.4 (p. 4.49),

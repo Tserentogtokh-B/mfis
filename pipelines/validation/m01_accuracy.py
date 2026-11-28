@@ -15,6 +15,17 @@ Single-interpreter mode (``m01_mapping.reference.interpreters: 1``): interpreter
 are the reference (no agreement statistic exists), the report states the deviation from §8
 and the confidence badge is capped at ``single_interpreter_max_confidence``.
 
+Areas: the grid is UTM, whose areal scale k^2 (about 0.9992 near the central meridian) makes a
+30 m grid cell slightly larger on the ellipsoid than 900 m^2; the true cell area 900 / k^2 is
+averaged over the mapped pixels (``pyproj`` ``get_factors``). Samples were not drawn within
+``exclude_training_radius_px`` of training points (about 1 % of the area); the estimates
+assume those pixels share their stratum's error rates.
+
+The same sample also assesses the Hansen-based forest map (treecover2000 >= the module 03
+threshold, no loss through the map year) with the stratified estimators of Stehman (2014),
+since the strata are the module 01 classes, not Hansen's. Written to ``hansen_accuracy`` and
+used as context for the national (Hansen-only) forest numbers.
+
 Usage::
 
     python -m pipelines.validation.m01_accuracy
@@ -33,7 +44,7 @@ import pandas as pd
 from sklearn.metrics import cohen_kappa_score
 
 from pipelines.common.config import load_config, reference_dir
-from pipelines.validation.area_estimation import estimate
+from pipelines.validation.area_estimation import estimate, stratified_mean, stratified_ratio
 
 log = logging.getLogger("m01_accuracy")
 
@@ -92,6 +103,62 @@ def cap_confidence(level: str, cap: str) -> str:
     return LEVELS[min(LEVELS.index(level), LEVELS.index(cap))]
 
 
+def ci95(value: float, se: float) -> list[float]:
+    """Normal-approximation 95 % interval, rounded."""
+    return [round(value - 1.96 * se, 4), round(value + 1.96 * se, 4)]
+
+
+def areal_cell_ha(year: int) -> float:
+    """Mean ellipsoidal area (ha) of a mapped grid cell of the module 01 map (module doc)."""
+    import rasterio
+    from pyproj import CRS, Proj, Transformer
+
+    from pipelines.layers.cog import cog_dir
+
+    with rasterio.open(cog_dir() / "m01" / f"forest_{year}.tif") as src:
+        step = 50
+        band = src.read(1)[::step, ::step]
+        rows, cols = np.nonzero(band != src.nodata)
+        xs, ys = rasterio.transform.xy(src.transform, rows * step, cols * step)
+        crs = CRS.from_user_input(src.crs.to_wkt())
+        cell_m2 = abs(src.transform.a * src.transform.e)
+    lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(xs, ys)
+    factors = Proj(crs).get_factors(np.asarray(lon), np.asarray(lat))
+    return float(np.mean(cell_m2 / np.asarray(factors.areal_scale)) / 10_000)
+
+
+def hansen_report(
+    key: pd.DataFrame, labels: pd.DataFrame, design: dict[str, Any], hansen_forest: np.ndarray
+) -> dict[str, Any]:
+    """Accuracy and forest area of the Hansen-based map from the module 01 sample (Stehman)."""
+    final = labels[labels["status"].isin(["agreed", "resolved"])].merge(
+        key[["sample_id"]].assign(hansen=hansen_forest), on="sample_id"
+    )
+    strata = final["map_class"].astype(int).to_numpy()
+    sizes = {h: float(n) for h, n in enumerate(design["mapped_pixels"])}
+    ref = final["label"].astype(int).to_numpy()
+    han = final["hansen"].astype(int).to_numpy()
+    agree = stratified_mean((ref == han).astype(float), strata, sizes)
+    ref_share = stratified_mean(ref.astype(float), strata, sizes)
+    han_share = stratified_mean(han.astype(float), strata, sizes)
+    both = ((ref == 1) & (han == 1)).astype(float)
+    ua = stratified_ratio(both, (han == 1).astype(float), strata, sizes)
+    pa = stratified_ratio(both, (ref == 1).astype(float), strata, sizes)
+    return {
+        "definition": "Hansen GFC v1.13 treecover2000 >= forest_treecover_min, no loss <= year",
+        "n_used": len(final),
+        "oa": round(agree.mean, 4),
+        "oa_ci95": ci95(agree.mean, agree.se),
+        "users_forest": round(ua.mean, 4),
+        "users_forest_ci95": ci95(ua.mean, ua.se),
+        "producers_forest": round(pa.mean, 4),
+        "producers_forest_ci95": ci95(pa.mean, pa.se),
+        "reference_forest_share": round(ref_share.mean, 4),
+        "hansen_forest_share_at_sample": round(han_share.mean, 4),
+        "estimator": "stratified (Stehman 2014); strata = module 01 map classes",
+    }
+
+
 def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, Any]:
     """Olofsson estimates from compiled labels (rows = map class, columns = reference)."""
     cfg = load_config()["m01_mapping"]
@@ -122,7 +189,8 @@ def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, A
     for m, r in zip(final["map_class"].astype(int), final["label"].astype(int), strict=True):
         n[m, r] += 1
     weights = np.asarray(design["weights"], dtype=float)
-    total_ha = float(np.sum(design["mapped_pixels"])) * float(design["pixel_ha"])
+    cell_ha = float(design.get("cell_ha_ellipsoid", design["pixel_ha"]))
+    total_ha = float(np.sum(design["mapped_pixels"])) * cell_ha
     est = estimate(n, weights / weights.sum(), total_ha)
     forest = design["classes"].index("forest")
     ua, pa = est.users[forest], est.producers[forest]
@@ -135,6 +203,11 @@ def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, A
             "oa_ci95": [round(est.oa - 1.96 * est.se_oa, 4), round(est.oa + 1.96 * est.se_oa, 4)],
             "users": [round(v, 4) for v in est.users],
             "producers": [round(v, 4) for v in est.producers],
+            "users_ci95": [ci95(v, s) for v, s in zip(est.users, est.se_users, strict=True)],
+            "producers_ci95": [
+                ci95(v, s) for v, s in zip(est.producers, est.se_producers, strict=True)
+            ],
+            "cell_ha": round(cell_ha, 6),
             "f1_forest": round(2 * ua * pa / (ua + pa), 4) if ua + pa else None,
             "forest_area_ha": round(est.area[forest], 1),
             "forest_area_ci95_ha": [round(v, 1) for v in est.area_ci95[forest]],
@@ -145,6 +218,24 @@ def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, A
         }
     )
     return report
+
+
+def hansen_at(key: pd.DataFrame, year: int) -> np.ndarray:
+    """Hansen-based forest (1/0) at each reference sample, read on the module 01 grid."""
+    import rasterio
+
+    from pipelines.layers.cog import cog_dir
+    from pipelines.models.m03_features import forest_frame, hansen_on_grid
+
+    forest = forest_frame(hansen_on_grid("treecover2000"), hansen_on_grid("lossyear"), year + 1)
+    with rasterio.open(cog_dir() / "m01" / f"forest_{year}.tif") as src:
+        from pyproj import Transformer
+
+        xs, ys = Transformer.from_crs("EPSG:4326", src.crs.to_wkt(), always_xy=True).transform(
+            key["lon"].to_numpy(), key["lat"].to_numpy()
+        )
+        rows, cols = rasterio.transform.rowcol(src.transform, xs, ys)
+    return forest[np.asarray(rows), np.asarray(cols)].astype(int)
 
 
 def main() -> None:
@@ -165,7 +256,10 @@ def main() -> None:
     disagreements = labels[labels["status"] == "disagree"]
     if len(disagreements):
         disagreements.to_csv(root / "to_discuss.csv", index=False)
+    design["cell_ha_ellipsoid"] = areal_cell_ha(year)
     report = accuracy_report(labels, design)
+    if report.get("complete"):
+        report["hansen_accuracy"] = hansen_report(key, labels, design, hansen_at(key, year))
     if single:
         report["interpreters"] = {
             "n_interpreters": 1,

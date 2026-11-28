@@ -51,9 +51,17 @@ def brief_m01(report: dict[str, Any]) -> dict[str, Any]:
         _item("f1_forest_vs_silver_labels", silver["f1_forest"], n=silver["n"]),
     ]
     if accuracy.get("complete"):
-        validation.insert(
-            0, _item("oa_reference", accuracy["oa"], accuracy["oa_ci95"], accuracy["n_used"])
-        )
+        n_ref = accuracy["n_used"]
+        validation[0:0] = [
+            _item("oa_reference", accuracy["oa"], accuracy["oa_ci95"], n_ref),
+            _item("ua_forest_reference", accuracy["users"][1], accuracy["users_ci95"][1], n_ref),
+            _item(
+                "pa_forest_reference",
+                accuracy["producers"][1],
+                accuracy["producers_ci95"][1],
+                n_ref,
+            ),
+        ]
     done = sum(
         v for k, v in accuracy.get("status_counts", {}).items() if k in {"agreed", "resolved"}
     )
@@ -67,6 +75,10 @@ def brief_m01(report: dict[str, Any]) -> dict[str, Any]:
             "n_used": accuracy["n_used"],
             "n_interpreters": accuracy.get("interpreters", {}).get("n_interpreters", 2),
             "as_of": accuracy.get("compiled_at"),
+            # For the synthetic estimate of sub-areas (rows = map class, cols = reference).
+            "confusion": accuracy["confusion_rows_map_cols_reference"],
+            "cell_ha": accuracy.get("cell_ha", design.get("pixel_ha")),
+            "hansen_accuracy": accuracy.get("hansen_accuracy"),
         }
     return {
         "confidence": accuracy.get("confidence", "low"),

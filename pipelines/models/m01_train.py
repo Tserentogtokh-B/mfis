@@ -216,6 +216,12 @@ def main() -> None:
 CONFIDENCE_MN = {"high": "Өндөр", "medium": "Дунд", "low": "Бага"}
 
 
+def _ci(acc: dict[str, Any], key: str) -> str:
+    """Forest-class 95 % interval of ``acc[key]`` as text, or a dash."""
+    ci = acc.get(key)
+    return f"{ci[1][0]:.3f}–{ci[1][1]:.3f}" if ci else "—"
+
+
 def reference_section(year: int) -> list[str]:
     """Model-card lines for the interpreted reference sample (``m01_accuracy.py`` output)."""
     path = reference_dir() / "m01" / f"reference_{year}" / "accuracy.json"
@@ -232,14 +238,24 @@ def reference_section(year: int) -> list[str]:
         f"- {acc['n_used']} цэг (давхарласан санамсаргүй түүвэр, §7.8),"
         f" тэмдэглэх боломжгүй {acc['status_counts'].get('unusable', 0)}; эмхэтгэсэн"
         f" {acc.get('compiled_at', '—')}.",
-        f"- OA {acc['oa']:.3f} (95% CI {lo:.3f}–{hi:.3f}); ой: UA {acc['users'][1]:.3f},"
-        f" PA {acc['producers'][1]:.3f}, F1 {acc['f1_forest']:.3f}.",
+        f"- OA {acc['oa']:.3f} (95% CI {lo:.3f}–{hi:.3f}); ой: UA {acc['users'][1]:.3f}"
+        f" ({_ci(acc, 'users_ci95')}), PA {acc['producers'][1]:.3f}"
+        f" ({_ci(acc, 'producers_ci95')}), F1 {acc['f1_forest']:.3f} (Olofsson 2014 eq. 5–7).",
         f"- Ойн талбай {acc['forest_area_ha']:,.0f} га (95% CI {a_lo:,.0f}–{a_hi:,.0f}),"
         f" зураглагдсан нийт {acc['total_mapped_ha']:,.0f} га.",
+        f"- Талбай: UTM-ийн талбайн масштабаар засварласан нүдний талбай {acc.get('cell_ha', 0.09):.6f} га"
+        " (900 м² / k²).",
         f"- Алдааны матриц (мөр = зураг, багана = лавлах; 0 ой бус, 1 ой):"
         f" {acc['confusion_rows_map_cols_reference']}.",
         f"- Итгэлийн түвшин: {CONFIDENCE_MN.get(acc['confidence'], acc['confidence'])}.",
     ]
+    han = acc.get("hansen_accuracy")
+    if han:
+        lines += [
+            f"- Харьцуулалт — Hansen-д суурилсан ой (treecover2000 ≥ 10%, хорогдолгүй), ижил"
+            f" түүврээр (Stehman 2014): OA {han['oa']:.3f}, ой UA {han['users_forest']:.3f},"
+            f" PA {han['producers_forest']:.3f} — сийрэг шинэсэн ойн ихэнхийг алддаг.",
+        ]
     if inter.get("n_interpreters") == 1:
         lines += [
             "- **§8-аас зөрүү:** лавлах цэгийг нэг хүн тэмдэглэсэн (хоёр дахь хүн байхгүй,",

@@ -40,12 +40,33 @@ def test_scores_and_bootstrap_bounds() -> None:
     rng = np.random.default_rng(0)
     y = np.array([0] * 60 + [1] * 20)
     p = np.clip(y * 0.6 + rng.normal(0.2, 0.15, y.size), 0, 1)
-    s = scores(y, p)
+    s = scores(y, p, p)
     assert 0.9 < s["roc_auc"] <= 1.0
-    ci = bootstrap_ci(y, p, n=200, seed=1)
+    ci = bootstrap_ci(y, p, p, np.arange(y.size), n=200, seed=1)
     for key in ("roc_auc", "pr_auc", "brier"):
         lo, hi = ci[key]
         assert lo <= s[key] <= hi
+
+
+def test_auc_uses_raw_score_brier_uses_calibrated() -> None:
+    y = np.array([0, 0, 1, 1])
+    raw = np.array([0.1, 0.4, 0.35, 0.8])
+    cal = np.array([0.0, 0.5, 0.5, 1.0])  # isotonic-like steps tie two samples
+    s = scores(y, raw, cal)
+    assert s["roc_auc"] == pytest.approx(0.75)  # raw ranking: 3 of 4 pairs ordered
+    assert s["brier"] == pytest.approx((0 + 0.25 + 0.25 + 0) / 4)
+
+
+def test_cluster_bootstrap_is_wider_than_iid_for_duplicated_clusters() -> None:
+    rng = np.random.default_rng(3)
+    y0 = np.array([0] * 30 + [1] * 10)
+    p0 = np.clip(y0 * 0.3 + rng.normal(0.35, 0.2, y0.size), 0, 1)
+    # Every observation repeated 10 times: one cluster of 10 identical pixels per event.
+    y, p = np.repeat(y0, 10), np.repeat(p0, 10)
+    groups = np.repeat(np.arange(y0.size), 10)
+    iid = bootstrap_ci(y, p, p, np.arange(y.size), n=300, seed=1)["roc_auc"]
+    clustered = bootstrap_ci(y, p, p, groups, n=300, seed=1)["roc_auc"]
+    assert clustered[1] - clustered[0] > 2 * (iid[1] - iid[0])
 
 
 def test_thin_keeps_one_point_per_cell() -> None:

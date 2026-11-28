@@ -9,8 +9,11 @@
    events, so this measures transfer to an unseen event. 10 km block CV is also reported, but
    pixels of one fire fall into several blocks, so it is optimistic (docs/methods.md 3.1).
 3. The best candidate's leave-one-year-out scores fit the isotonic calibration; the final
-   model is trained on all training years and evaluated once on the holdout: ROC-AUC, PR-AUC,
-   Brier with bootstrap 95 % CIs, calibration curve (§8 target AUC >= 0.80).
+   model is trained on all training years and evaluated once on the holdout. ROC-AUC and PR-AUC
+   use the raw model score (the map ranks the raw score; isotonic steps create ties that would
+   change the AUC), Brier and the calibration curve use the calibrated probability. 95 % CIs
+   come from a cluster bootstrap over 10 km blocks (fire pixels of one event are not
+   independent, so an iid bootstrap would be too narrow). §8 target AUC >= 0.80.
 4. SHAP (TreeExplainer) global mean |SHAP| and partial dependence of the top 3 features.
 5. Writes ``data/reference/m03/metrics.json``, ``docs/model_cards/m03.md``, the model bundle
    ``data/models/m03_xgb_susceptibility_v3.joblib`` and the registry entry.
@@ -42,6 +45,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.model_selection import GroupKFold
 from xgboost import XGBClassifier
 
+from pipelines.aoi.region import load_training_region
 from pipelines.common.config import REPO_ROOT, data_dir, load_config, reference_dir
 from pipelines.gee.session import initialize
 from pipelines.models import registry
@@ -61,15 +65,18 @@ FEATURE_SETS = {
 }
 
 
-def holdout_scores(y: np.ndarray, p: np.ndarray, n_boot: int, seed: int) -> dict[str, Any] | None:
-    """Scores with bootstrap CIs, or None when a class has fewer than 2 samples."""
+def holdout_scores(
+    y: np.ndarray, raw: np.ndarray, cal: np.ndarray, groups: np.ndarray, n_boot: int, seed: int
+) -> dict[str, Any] | None:
+    """Scores with block-bootstrap CIs, or None when a class has fewer than 2 samples."""
     if min(int((y == 1).sum()), int((y == 0).sum())) < 2:
         return None
     return {
-        **scores(y, p),
-        "ci95": bootstrap_ci(y, p, n_boot, seed),
+        **scores(y, raw, cal),
+        "ci95": bootstrap_ci(y, raw, cal, groups, n_boot, seed),
         "positives": int((y == 1).sum()),
         "negatives": int((y == 0).sum()),
+        "blocks": int(np.unique(groups).size),
     }
 
 
@@ -85,28 +92,46 @@ def make_model(params: dict[str, Any], seed: int) -> XGBClassifier:
     )
 
 
-def scores(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
-    """ROC-AUC, PR-AUC (average precision) and Brier score."""
+def scores(y: np.ndarray, raw: np.ndarray, cal: np.ndarray) -> dict[str, float]:
+    """ROC-AUC and PR-AUC (average precision) of the raw score; Brier of the calibrated one."""
     return {
-        "roc_auc": float(roc_auc_score(y, p)),
-        "pr_auc": float(average_precision_score(y, p)),
-        "brier": float(brier_score_loss(y, p)),
+        "roc_auc": float(roc_auc_score(y, raw)),
+        "pr_auc": float(average_precision_score(y, raw)),
+        "brier": float(brier_score_loss(y, cal)),
     }
 
 
-def bootstrap_ci(y: np.ndarray, p: np.ndarray, n: int, seed: int) -> dict[str, list[float]]:
-    """Percentile 95 % CIs of :func:`scores` from ``n`` resamples (both classes kept)."""
+def bootstrap_ci(
+    y: np.ndarray, raw: np.ndarray, cal: np.ndarray, groups: np.ndarray, n: int, seed: int
+) -> dict[str, list[float]]:
+    """Percentile 95 % CIs of :func:`scores` from ``n`` cluster resamples of ``groups``.
+
+    Whole 10 km blocks are drawn with replacement, which keeps the spatial dependence of the
+    pixels of one fire inside each resample; resamples with a single class are redrawn.
+    """
     rng = np.random.default_rng(seed)
-    pos = np.flatnonzero(y == 1)
-    neg = np.flatnonzero(y == 0)
+    labels, inverse = np.unique(groups, return_inverse=True)
+    members = [np.flatnonzero(inverse == g) for g in range(labels.size)]
     draws: dict[str, list[float]] = {"roc_auc": [], "pr_auc": [], "brier": []}
-    for _ in range(n):
-        idx = np.concatenate([rng.choice(pos, pos.size), rng.choice(neg, neg.size)])
-        for k, v in scores(y[idx], p[idx]).items():
+    while len(draws["roc_auc"]) < n:
+        pick = rng.integers(0, labels.size, labels.size)
+        idx = np.concatenate([members[g] for g in pick])
+        if np.unique(y[idx]).size < 2:
+            continue
+        for k, v in scores(y[idx], raw[idx], cal[idx]).items():
             draws[k].append(v)
     return {
         k: [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))] for k, v in draws.items()
     }
+
+
+def region_area_km2() -> float:
+    """Area of the training region in the equal-area projection EPSG:6933 (§3)."""
+    from pyproj import Transformer
+    from shapely.ops import transform
+
+    project = Transformer.from_crs("EPSG:4326", "EPSG:6933", always_xy=True).transform
+    return float(transform(project, load_training_region()).area / 1e6)
 
 
 def sample_weights(years: pd.Series, mode: str) -> np.ndarray:
@@ -248,14 +273,15 @@ def train() -> dict[str, Any]:
     y_te = test_df["label"].to_numpy(dtype=int)
     raw_te = model.predict_proba(test_df[feats])[:, 1]
     cal_te = calibrator.predict(raw_te)
+    g_te = test_df["block_id"].to_numpy()
     n_boot = int(mcfg["bootstrap_resamples"])
     pilot = test_df["in_pilot"].to_numpy(dtype=bool)
     by_year = {
-        str(y): holdout_scores(y_te[m], cal_te[m], n_boot, seed)
+        str(y): holdout_scores(y_te[m], raw_te[m], cal_te[m], g_te[m], n_boot, seed)
         for y in sorted(test_df["year"].unique())
         if (m := (test_df["year"] == y).to_numpy()).any()
     }
-    test_metrics = scores(y_te, cal_te)
+    test_metrics = scores(y_te, raw_te, cal_te)
     importance = shap_summary(model, train_df[feats])
     target = float(mcfg["target_auc"])
     auc = test_metrics["roc_auc"]
@@ -272,7 +298,7 @@ def train() -> dict[str, Any]:
         "samples": {
             "train": {
                 "years": [t0, t1],
-                "region_km2": 204760,
+                "region_km2": round(region_area_km2()),
                 "label_source": "MODIS MCD64A1 burned area",
                 "positives": int(train_df["label"].sum()),
                 "negatives": int((train_df["label"] == 0).sum()),
@@ -292,7 +318,7 @@ def train() -> dict[str, Any]:
             "eval_years": eval_years,
             "candidates": candidates,
         },
-        "leave_year_out_train": {**scores(y_oof, oof), "by_year": best["loyo_auc_by_year"]},
+        "leave_year_out_train": {**scores(y_oof, oof, oof), "by_year": best["loyo_auc_by_year"]},
         "block_cv_train": {
             "roc_auc": block_cv_auc(train_df, feats, weighting, params, seed, folds),
             "folds": folds,
@@ -302,11 +328,16 @@ def train() -> dict[str, Any]:
         "temporal_holdout": {
             **test_metrics,
             "raw_brier": float(brier_score_loss(y_te, raw_te)),
-            "ci95": bootstrap_ci(y_te, cal_te, n_boot, seed),
+            "calibrated_roc_auc": float(roc_auc_score(y_te, cal_te)),
+            "ci95": bootstrap_ci(y_te, raw_te, cal_te, g_te, n_boot, seed),
             "bootstrap_resamples": n_boot,
+            "bootstrap": "cluster (10 km blocks)",
+            "blocks": int(np.unique(g_te).size),
             "calibration_curve": _curve(y_te, cal_te, 5),
             "region": "training region (Khentii, Selenge, Töv + enclaves)",
-            "pilot": holdout_scores(y_te[pilot], cal_te[pilot], n_boot, seed),
+            "pilot": holdout_scores(
+                y_te[pilot], raw_te[pilot], cal_te[pilot], g_te[pilot], n_boot, seed
+            ),
             "by_year": by_year,
         },
         "oof_calibration_curve": _curve(y_oof, calibrator.predict(oof), 10),
@@ -361,7 +392,7 @@ def write_model_card(report: dict[str, Any]) -> Path:
         "",
         "## Өгөгдөл",
         "- Сургалтын бүс: Хэнтий, Сэлэнгэ, Төв аймаг + Улаанбаатар, Дархан-Уул"
-        " (~204,760 км²); газрын зургийг туршилтын бүсэд гаргана.",
+        f" ({tr['region_km2']:,} км², EPSG:6933); газрын зургийг туршилтын бүсэд гаргана.",
         f"- Сургалт {tr['years'][0]}–{tr['years'][1]}: MODIS MCD64A1 шатсан ойн пиксел"
         f" (~450 м нүдэнд нэг, жилд ≤ 1,500) — {tr['positives']} эерэг,"
         f" {tr['negatives']} сөрөг.",
@@ -388,8 +419,10 @@ def write_model_card(report: dict[str, Any]) -> Path:
         " нэг түймэр олон блокт хуваагддаг тул хэт өөдрөг.",
         f"- Цаг хугацааны holdout {te['years'][0]}–{te['years'][1]}: ROC-AUC {ho['roc_auc']:.3f}"
         f" ({_fmt_ci(ci['roc_auc'])}), PR-AUC {ho['pr_auc']:.3f} ({_fmt_ci(ci['pr_auc'])}),"
-        f" Brier {ho['brier']:.3f} ({_fmt_ci(ci['brier'])}); 95% CI —"
-        f" {ho['bootstrap_resamples']} bootstrap; бүс даяар.",
+        f" Brier {ho['brier']:.3f} ({_fmt_ci(ci['brier'])}); 95% CI — 10 км блокийн cluster"
+        f" bootstrap ({ho['bootstrap_resamples']} удаа, {ho.get('blocks', '—')} блок); бүс"
+        " даяар. AUC нь газрын зургийн эрэмбэлдэг raw оноогоор, Brier нь калибрацилсан"
+        " магадлалаар.",
         (
             f"- Зөвхөн туршилтын бүс: ROC-AUC {ho['pilot']['roc_auc']:.3f}"
             f" ({_fmt_ci(ho['pilot']['ci95']['roc_auc'])}), эерэг {ho['pilot']['positives']}."

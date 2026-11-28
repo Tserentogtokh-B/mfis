@@ -1,8 +1,10 @@
 """Module 04 forest health: NDVI/NDMI anomaly z-scores and multi-year trend (CLAUDE.md §7.5).
 
 ``health`` — for each 16-day window ``w`` of the peak season (``window_starts``) and pixel
-``p``: z = (x_{p,w,y} - mu_{p,w}) / sigma_{p,w} (eq. 7.5) with mu, sigma over
-``baseline_years``; the summer anomaly of year ``y`` is the mean z over its windows. Computed
+``p``: z = (x_{p,w,y} - mu_{p,w}) / sigma_{p,w} (eq. 7.5) with mu and the sample standard
+deviation sigma (divisor n - 1) over ``baseline_years``; the summer anomaly of year ``y`` is the
+mean z over its windows. Var(mean z) = (1/k^2) sum_ij rho_ij <= 1, so the -1 / -2 class limits
+applied to the mean are at least as strict as for a single window. Computed
 in Earth Engine for all target years at once (baseline composites are shared), then encoded
 per year on the module 01 forest mask. COG ``m04/health_z_<y>.tif`` (int16, nodata -32768):
 
@@ -91,7 +93,9 @@ def anomaly_image(region: ee.Geometry, years: list[int]) -> ee.Image:
             [window_indices(region, *windows(y)[w]) for y in range(b0, b1 + 1)]
         )
         mu = base.mean()
-        sigma = base.reduce(ee.Reducer.stdDev()).rename(list(INDICES)).max(floor)
+        # Sample SD (divisor n - 1): ee.Reducer.stdDev is the population SD (divisor n), which
+        # with n <= 5 baseline years underestimates sigma by sqrt((n - 1) / n) and inflates z.
+        sigma = base.reduce(ee.Reducer.sampleStdDev()).rename(list(INDICES)).max(floor)
         count = base.select("NDVI").count()
         for y in years:
             x = window_indices(region, *windows(y)[w])
@@ -335,6 +339,9 @@ def build_trend() -> LayerRecord:
             "class_share": share,
             "alpha": alpha,
             "n_years": len(years),
+            # Per-pixel tests: under H0 the exact two-sided test has size <= alpha, so at most
+            # alpha / 2 of the pixels per direction are expected to be flagged by chance.
+            "null_share_bound_per_direction": alpha / 2,
         },
         date_start=f"{y0}-06-16",
         date_end=f"{y1}-08-31",
