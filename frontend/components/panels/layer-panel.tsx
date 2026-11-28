@@ -8,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MapLayer } from "@/lib/api";
-import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, type ClassEntry } from "@/lib/catalog";
-import { AOI_STYLE, LOW_CONFIDENCE, sampleRamp } from "@/lib/palettes";
-import { formatNumber, formatPercent } from "@/lib/format";
+import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, RANGE_LEGENDS, type ClassEntry } from "@/lib/catalog";
+import { AOI_STYLE, LIVE_FIRE, sampleRamp } from "@/lib/palettes";
+import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
-import { useFireSummary, useLayers } from "@/lib/queries";
+import { useFireStatus, useFireSummary, useLayers } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,42 @@ export const BASE_LAYERS = [
 ] as const;
 
 export const FIRES_SLUG = "active-fires";
+export const LIVE_SLUG = "live-fires";
+/** Legend samples of a ramp: enough for a smooth bar, never one DOM node per raster value. */
+const MAX_RAMP_SAMPLES = 64;
+
+/** Near-real-time detections: freshness classes, counts and the feed's method note. */
+export function LiveFiresDetail() {
+  const t = useTranslations();
+  const locale = useAppLocale();
+  const status = useFireStatus();
+  const counts = status.data?.counts;
+  return (
+    <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
+      <ul className="flex flex-col gap-1">
+        <li className="flex items-center gap-2 tabular-nums">
+          <span className="relative flex size-3 items-center justify-center" aria-hidden>
+            <span className="live-ping absolute size-3 rounded-full" style={{ background: LIVE_FIRE.halo }} />
+            <span className="relative size-2.5 rounded-full ring-1 ring-white" style={{ background: LIVE_FIRE.fresh }} />
+          </span>
+          <span className="flex-1">{t("legend.live.new")}</span>
+          {counts && <span className="text-muted-foreground">{formatNumber(counts.day, locale)}</span>}
+        </li>
+        <li className="flex items-center gap-2 tabular-nums">
+          <span className="flex size-3 items-center justify-center" aria-hidden>
+            <span className="size-2 rounded-full opacity-70 ring-1 ring-white" style={{ background: LIVE_FIRE.color }} />
+          </span>
+          <span className="flex-1">{t("legend.live.recent")}</span>
+          {counts && (
+            <span className="text-muted-foreground">{formatNumber(counts.week - counts.day, locale)}</span>
+          )}
+        </li>
+      </ul>
+      <p className="text-muted-foreground leading-snug">{t("legend.liveNote")}</p>
+      <p className="text-muted-foreground border-t pt-1.5 leading-snug">© NASA FIRMS (LANCE / EOSDIS)</p>
+    </div>
+  );
+}
 
 /** FIRMS detections for the selected year, with method note and attribution. */
 export function FiresDetail() {
@@ -112,8 +148,7 @@ function ClassLegendDetail({
           <li className="flex items-center gap-2 tabular-nums">
             <span
               aria-hidden
-              className="size-3 shrink-0 rounded-[3px] ring-1 ring-black/10"
-              style={{ background: LOW_CONFIDENCE.color, opacity: LOW_CONFIDENCE.opacity }}
+              className="hatch-low-confidence size-3 shrink-0 rounded-[3px] ring-1 ring-black/10"
             />
             <span className="flex-1">
               {t("legend.lowConfidence", { min: legend.low_confidence_min_obs ?? 3 })}
@@ -153,9 +188,22 @@ function ClassLegendDetail({
           })}
         </p>
       )}
+      {layer.slug === "fwi-latest" && (
+        <p className="text-muted-foreground leading-snug">
+          {t("legend.fwiNote", { date: formatDate(String(legend.date ?? ""), locale) })}
+        </p>
+      )}
+      {layer.slug === "fire-danger-daily" && (
+        <p className="text-muted-foreground leading-snug">
+          {t("legend.dangerNote", { date: formatDate(String(legend.date ?? ""), locale) })}
+        </p>
+      )}
       {legend.model && <p>{t("legend.model", { model: legend.model })}</p>}
       {layer.slug === "forest-mask" && (
         <p className="text-muted-foreground leading-snug">{t("legend.areaFromReference")}</p>
+      )}
+      {layer.slug === "national-tree-cover" && (
+        <p className="text-muted-foreground leading-snug">{t("legend.treeNote")}</p>
       )}
       <p className="text-muted-foreground border-t pt-1.5 leading-snug">
         © {layer.source_attribution} · {layer.license}
@@ -181,12 +229,24 @@ export function LayerDetail({ layer, years }: { layer: MapLayer | null; years: n
   if (legend.type === "classes" && classLegend) {
     return <ClassLegendDetail layer={layer} classes={classLegend.classes} opacity={classLegend.opacity} />;
   }
+  const ranges = RANGE_LEGENDS[layer.slug];
+  if (legend.type === "ranges" && ranges) {
+    return (
+      <ClassLegendDetail
+        layer={layer}
+        classes={ranges.map((r) => ({ value: r.min, color: r.color, labelKey: r.labelKey }))}
+        opacity={0.8}
+      />
+    );
+  }
   const [min, max] = legend.rescale ?? [0, 1];
   const offset = legend.value_offset ?? 0;
   const ramp = RAMPS[legend.colormap ?? layer.palette] ?? [];
-  const colors = ramp.length ? sampleRamp(ramp, Math.max(2, max - min + 1)) : [];
+  const steps = Math.min(MAX_RAMP_SAMPLES, Math.max(2, max - min + 1));
+  const colors = ramp.length ? sampleRamp(ramp, steps) : [];
   const cumulative = legend.temporal === "cumulative";
   const visible = cumulative ? year - offset : max;
+  const stepValue = (i: number) => min + (i * (max - min)) / Math.max(1, steps - 1);
   return (
     <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
       <div className="flex h-3 overflow-hidden rounded-[3px] ring-1 ring-black/10 dark:ring-white/15" aria-hidden>
@@ -194,7 +254,7 @@ export function LayerDetail({ layer, years }: { layer: MapLayer | null; years: n
           <span
             key={c + i}
             className="h-full flex-1"
-            style={{ background: c, opacity: min + i <= visible ? 1 : 0.15 }}
+            style={{ background: c, opacity: stepValue(i) <= visible ? 1 : 0.15 }}
           />
         ))}
       </div>
@@ -349,7 +409,7 @@ export function LayerPanelContent({
 
       {MODULE_CATALOG.filter((m) => m.layers.length > 0).map((module) => {
         const ready = module.layers.some(
-          (l) => available.has(l.slug) || (l.slug === FIRES_SLUG && firesReady),
+          (l) => available.has(l.slug) || (l.slug === FIRES_SLUG && firesReady) || l.slug === LIVE_SLUG,
         );
         return (
           <section key={module.id} aria-labelledby={`mod-${module.id}`} className="flex flex-col gap-1">
@@ -379,7 +439,8 @@ export function LayerPanelContent({
                   </>
                 );
                 const isFires = spec.slug === FIRES_SLUG;
-                if (!records && !(isFires && firesReady)) {
+                const isLive = spec.slug === LIVE_SLUG;
+                if (!records && !(isFires && firesReady) && !isLive) {
                   return (
                     <li key={spec.slug}>
                       <Tooltip>
@@ -409,6 +470,8 @@ export function LayerPanelContent({
                       details &&
                       (isFires ? (
                         <FiresDetail />
+                      ) : isLive ? (
+                        <LiveFiresDetail />
                       ) : (
                         <LayerDetail layer={choice.layer} years={choice.years} />
                       ))}

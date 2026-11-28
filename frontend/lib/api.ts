@@ -242,6 +242,62 @@ export const FireSummarySchema = z.object({
 });
 export type FireSummary = z.infer<typeof FireSummarySchema>;
 
+const JobStateSchema = z
+  .object({
+    fetched_at: z.string().optional(),
+    ok: z.boolean().optional(),
+    error: z.string().nullable().optional(),
+    rows: z.number().optional(),
+    interval_min: z.number().optional(),
+  })
+  .passthrough()
+  .nullable()
+  .optional();
+
+/** ``GET /fires/status`` — freshness of the near-real-time feed. */
+export const FireStatusSchema = z.object({
+  now: z.string(),
+  latest_detection: z.string().nullable(),
+  counts: z.object({
+    day: z.number(),
+    day_forest: z.number(),
+    week: z.number(),
+    week_forest: z.number(),
+  }),
+  firms: JobStateSchema,
+  fwi: JobStateSchema,
+});
+export type FireStatus = z.infer<typeof FireStatusSchema>;
+
+export const LiveFireSchema = z.object({
+  type: z.literal("Feature"),
+  id: z.number(),
+  geometry: z.object({ type: z.literal("Point"), coordinates: z.tuple([z.number(), z.number()]) }),
+  properties: z.object({
+    source: z.string(),
+    acq_datetime: z.string(),
+    confidence: z.string(),
+    frp: z.number().nullable(),
+    in_forest: z.boolean(),
+    age_h: z.number(),
+  }),
+});
+export const LiveFiresSchema = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(LiveFireSchema),
+});
+export type LiveFires = z.infer<typeof LiveFiresSchema>;
+
+/** Module 07 report job (``POST /aoi/{id}/report``, ``GET /jobs/{id}``). */
+export const ReportJobSchema = z.object({
+  job_id: z.number(),
+  aoi_id: z.number(),
+  status: z.enum(["queued", "running", "done", "failed"]),
+  error: z.string().nullable(),
+  download_url: z.string().nullable(),
+});
+export type ReportJob = z.infer<typeof ReportJobSchema>;
+
 export const ReferenceAnswerSchema = z.enum(["0", "1", "x"]);
 export type ReferenceAnswer = z.infer<typeof ReferenceAnswerSchema>;
 
@@ -354,7 +410,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ admin_unit: adminUnitId }),
     }),
+  createAoiFromGeometry: (geometry: unknown, name: string) =>
+    request("/aoi", AoiFeatureSchema, {
+      method: "POST",
+      body: JSON.stringify({ geometry, name_mn: name }),
+    }),
   layers: (signal?: AbortSignal) => request("/layers", z.array(LayerSchema), { signal }),
+  fireStatus: (signal?: AbortSignal) => request("/fires/status", FireStatusSchema, { signal }),
+  createReport: (aoiId: number, locale: string) =>
+    request(`/aoi/${aoiId}/report?locale=${locale}`, ReportJobSchema, { method: "POST" }),
+  reportJob: (jobId: number, signal?: AbortSignal) =>
+    request(`/jobs/${jobId}`, ReportJobSchema, { signal }),
+  liveFires: (hours: number, signal?: AbortSignal) =>
+    request(`/fires/live?hours=${hours}`, LiveFiresSchema, { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
   referenceSamples: (module: string, interpreter: "a" | "b", signal?: AbortSignal) =>
     request(`/reference/${module}/samples?interpreter=${interpreter}`, ReferenceSetSchema, {

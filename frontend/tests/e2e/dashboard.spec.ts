@@ -24,10 +24,25 @@ test.describe("dashboard", () => {
     await page.goto("/mn");
     const card = page.getByRole("region", { name: "Энэ бүсэд хэдэн га ой байна вэ?" });
     await expect(card).toBeVisible();
-    // Empty CI database: "not computed"; a local stack with phase-2 results: "ready". Either
-    // way no area number is shown before the reference sample is labelled (§7.8).
-    await expect(card.getByText(/Тооцоолоогүй|Бэлэн/)).toBeVisible();
-    await expect(card.getByText("Тоон үр дүн хараахан гараагүй")).toBeVisible();
+    // Empty CI database: "not computed" and no number; a local stack with results: "ready"
+    // and every number carries its unit, confidence and date (§9.1, §13.6).
+    await expect(card.getByText(/Тооцоолоогүй|Бэлэн/).first()).toBeVisible();
+    const metric = card.locator("[data-metric]").first();
+    if (await metric.count()) {
+      await expect(metric).toContainText("га");
+      await expect(metric).toContainText("Итгэлийн түвшин");
+      await expect(metric).toContainText("Огноо");
+    } else {
+      await expect(card.getByText("Тоон үр дүн хараахан гараагүй")).toBeVisible();
+    }
+  });
+
+  test("live feed status, draw tool and PDF report are available", async ({ page }) => {
+    await page.goto("/mn");
+    // CI runs without the scheduler: the pill then says the feed is offline.
+    await expect(page.getByText("Шууд", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Бүс зурах" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "PDF татах" }).first()).toBeEnabled();
   });
 
   test("region search selects a sum", async ({ page }) => {

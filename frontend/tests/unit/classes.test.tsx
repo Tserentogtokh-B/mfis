@@ -26,7 +26,8 @@ const forestMask: MapLayer = {
 };
 
 function colormapOf(url: string): Record<string, number[]> {
-  const params = new URL(url.replace("{z}/{x}/{y}", "0/0/0")).searchParams;
+  const plain = url.startsWith("hatch://") ? decodeURIComponent(url.slice("hatch://".length)) : url;
+  const params = new URL(plain.replace("{z}/{x}/{y}", "0/0/0")).searchParams;
   return JSON.parse(params.get("colormap") ?? "{}") as Record<string, number[]>;
 }
 
@@ -41,9 +42,10 @@ describe("class layers", () => {
     expect(colormapOf(url)).toEqual(classColormap([{ value: 1, color: FOREST_MASK.color }], FOREST_MASK.opacity));
   });
 
-  it("draws the low-confidence band as a separate grey overlay", () => {
+  it("draws the low-confidence band as a hatched overlay (custom protocol)", () => {
     const url = lowConfidenceUrl(forestMask);
-    expect(url).toContain("bidx=3");
+    expect(url?.startsWith("hatch://")).toBe(true);
+    expect(decodeURIComponent(url ?? "")).toContain("bidx=3");
     expect(Object.keys(colormapOf(url ?? ""))).toEqual(["1"]);
     expect(lowConfidenceUrl({ ...forestMask, legend_json: { type: "classes" } })).toBeNull();
   });

@@ -10,7 +10,10 @@ import {
   FIRE_RISK,
   FIRMS_POINT,
   FOREST_MASK,
+  FWI_CLASSES,
   HEALTH_TREND,
+  LIVE_FIRE,
+  TREE_SHARE,
   HEALTH_Z,
   SUITABILITY,
   TREE_SPECIES,
@@ -34,7 +37,12 @@ export type LayerSlug =
   | "health-z"
   | "health-trend"
   | "suitability"
-  | "biomass";
+  | "biomass"
+  | "national-tree-cover"
+  | "national-loss-year"
+  | "fwi-latest"
+  | "fire-danger-daily"
+  | "live-fires";
 
 export type LayerSpec = { slug: LayerSlug; legend: LegendSpec; temporal: boolean };
 
@@ -57,6 +65,11 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   {
     id: "m01",
     layers: [
+      {
+        slug: "national-tree-cover",
+        legend: { kind: "classes", colors: TREE_SHARE.map((c) => c.color) },
+        temporal: false,
+      },
       { slug: "forest-mask", legend: { kind: "single", color: FOREST_MASK.color }, temporal: true },
       { slug: "ndvi-summer", legend: { kind: "ramp", colormap: COLORMAPS.biomass }, temporal: true },
       {
@@ -70,6 +83,11 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   {
     id: "m02",
     layers: [
+      {
+        slug: "national-loss-year",
+        legend: { kind: "ramp", colormap: COLORMAPS.lossYear },
+        temporal: true,
+      },
       {
         slug: "disturbance-year",
         legend: { kind: "ramp", colormap: COLORMAPS.lossYear },
@@ -87,6 +105,17 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
   {
     id: "m03",
     layers: [
+      { slug: "live-fires", legend: { kind: "point", color: LIVE_FIRE.color }, temporal: false },
+      {
+        slug: "fwi-latest",
+        legend: { kind: "classes", colors: FWI_CLASSES.map((c) => c.color) },
+        temporal: false,
+      },
+      {
+        slug: "fire-danger-daily",
+        legend: { kind: "classes", colors: FIRE_RISK.map((c) => c.color) },
+        temporal: false,
+      },
       {
         slug: "fire-susceptibility",
         legend: { kind: "classes", colors: FIRE_RISK.map((c) => c.color) },
@@ -154,7 +183,23 @@ export const CLASS_LEGENDS: Partial<
     classes: FIRE_RISK.map((c, i) => ({ value: i + 1, color: c.color, labelKey: c.labelKey })),
     opacity: 1,
   },
+  "fire-danger-daily": {
+    classes: FIRE_RISK.map((c, i) => ({ value: i + 1, color: c.color, labelKey: c.labelKey })),
+    opacity: 0.9,
+  },
+  "fwi-latest": {
+    classes: FWI_CLASSES.map((c) => ({ value: c.value, color: c.color, labelKey: c.labelKey })),
+    opacity: 0.8,
+  },
 };
+
+/** Share layers drawn with `rangeColormap` (`legend_json.type === "ranges"`). */
+export const RANGE_LEGENDS: Partial<Record<string, typeof TREE_SHARE>> = {
+  "national-tree-cover": TREE_SHARE,
+};
+
+/** Layers fed by the API rather than TiTiler (vector / GeoJSON). */
+export const VECTOR_LAYERS = new Set(["active-fires", "live-fires"]);
 
 export const MVP_MODULES: readonly ModuleId[] = ["m01", "m02", "m03"];
 export const LATER_MODULES: readonly ModuleId[] = ["m04", "m05", "m06"];

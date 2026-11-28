@@ -20,7 +20,6 @@
     "themeDark": "Dark",
     "themeSystem": "Device setting",
     "pdf": "Download PDF",
-    "pdfSoon": "PDF report arrives in phase 3",
     "layers": "Layers",
     "analysis": "Analysis",
     "menu": "Menu"
@@ -65,12 +64,18 @@
       "biomass": "Above-ground biomass",
       "ndvi-summer": "NDVI (summer composite)",
       "disturbance-year": "Forest disturbance year (LandTrendr)",
-      "health-trend": "NDVI trend (2019–2025)"
+      "health-trend": "NDVI trend (2019–2025)",
+      "national-tree-cover": "Tree cover — national (WorldCover 2021)",
+      "national-loss-year": "Tree-cover loss year — national (Hansen)",
+      "fwi-latest": "Fire danger class (FWI) — national",
+      "fire-danger-daily": "Daily fire danger (pilot)",
+      "live-fires": "Live fire detections (last 7 days)"
     },
     "on": "Show",
     "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
     "hillshade": "Hillshade (DEM)",
-    "truecolor": "Sentinel-2 true colour (summer {year})"
+    "truecolor": "Sentinel-2 true colour (summer {year})",
+    "national": "National"
   },
   "legend": {
     "dnbr": {
@@ -109,7 +114,7 @@
     "landsatFill": "No Sentinel-2 L2A data for this year: filled with Landsat 8 and harmonised to Sentinel-2 NDVI. Slightly less precise than 2019+.",
     "firesYear": "{year}: {all} detections, {forest} in forest",
     "firesNone": "No detections recorded in {year}",
-    "firmsNote": "NASA FIRMS VIIRS (375 m) active-fire detections; dot size = FRP (MW). Forest membership is provisional (Hansen tree cover ≥10%).",
+    "firmsNote": "NASA FIRMS VIIRS (375 m) active-fire detections; point size = FRP (MW). In forest means WorldCover 2021 tree cover fills >= 50% of the 375 m footprint.",
     "calibrationSkill": "Holdout check 2024–2025: RMSE {rmse} (NDVI units).",
     "lowObsShare": "Low-confidence pixels (< {min} clear observations): {share} of the area.",
     "forest": "Forest",
@@ -142,7 +147,26 @@
       "increase": "Significant increase"
     },
     "trendNote": "Theil–Sen slope of summer NDVI with a Mann–Kendall test (p < 0.05). Each pixel is tested separately, so ~5% appear “significant” by chance — look at clusters.",
-    "biomassNote": "Above-ground biomass (Mg/ha): GEDI lidar footprints extended with S2 2025 + terrain by XGBoost; forest only. Carbon ≈ biomass × 0.47."
+    "biomassNote": "Above-ground biomass (Mg/ha): GEDI lidar footprints extended with S2 2025 + terrain by XGBoost; forest only. Carbon ≈ biomass × 0.47.",
+    "tree": {
+      "sparse": "Sparse trees (10–49%)",
+      "dense": "Dense trees (≥ 50%)"
+    },
+    "treeNote": "Tree-cover share of each 30 m cell (ESA WorldCover 2021, 10 m). In the Khentii pilot WorldCover found ~76% of the actual forest.",
+    "fwi": {
+      "low": "Low (< 11.2)",
+      "moderate": "Moderate (11.2–21.3)",
+      "high": "High (21.3–38)",
+      "veryHigh": "Very high (38–50)",
+      "extreme": "Extreme (≥ 50)"
+    },
+    "fwiNote": "ERA5-Land noon weather of {date} (xclim CFFWIS). Classes: EFFIS/GWIS. Snow-covered, out-of-season areas are not shown.",
+    "dangerNote": "Class = ⌈(susceptibility + FWI class) / 2⌉, {date}.",
+    "live": {
+      "new": "Last 24 hours",
+      "recent": "1–7 days ago"
+    },
+    "liveNote": "NASA FIRMS VIIRS NRT (NOAA-20/21), refreshed every 15 min; available ~3 h after the overpass."
   },
   "modules": {
     "m01": {
@@ -177,7 +201,7 @@
     "m07": {
       "name": "Management report",
       "question": "Download a report for the selected area",
-      "pending": "A PDF report with all module results and rule-based recommendations arrives in phase 3."
+      "pending": "PDF with every module's result, rule-based recommendations, methods and sources for the selected area (module 07)."
     }
   },
   "status": {
@@ -253,7 +277,13 @@
     "home": "Show all of Mongolia",
     "clickHint": "Click a sum to select it as the analysis area",
     "loading": "Loading map…",
-    "loadError": "Could not load the basemap."
+    "loadError": "Could not load the basemap.",
+    "tileError": "Some layer tiles failed to load",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetBearing": "Reset bearing to north",
+    "attribution": "Sources",
+    "noData": "This layer has no data here"
   },
   "footer": {
     "disclaimer": "This is a decision-support draft, not an official forest management plan.",
@@ -296,7 +326,9 @@
     "aoi_bad_coordinates": "Coordinates must be WGS84 longitude/latitude degrees.",
     "aoi_empty": "No area remains after repairing the polygon.",
     "unknown": "Something went wrong.",
-    "reference_not_loaded": "The reference sample is not loaded yet. The maintainer runs `manage.py load_reference_sample`."
+    "reference_not_loaded": "The reference sample is not loaded yet. The maintainer runs `manage.py load_reference_sample`.",
+    "report_timeout": "The report was not ready in time. Please try again.",
+    "report_failed": "Producing the report failed."
   },
   "notFound": {
     "title": "Page not found",
@@ -408,5 +440,51 @@
     "pilot": "Pilot area: Khentii",
     "legends": "Legends of active layers",
     "hide": "Turn layer off"
+  },
+  "live": {
+    "label": "Live",
+    "updated": "updated {ago}",
+    "justNow": "just now",
+    "minutesAgo": "{n} min ago",
+    "hoursAgo": "{n} h ago",
+    "stale": "Live feed delayed",
+    "offline": "Live feed offline",
+    "day": "{n} detections in 24 h",
+    "tooltip": "NASA FIRMS VIIRS NRT, all of Mongolia. Latest detection: {latest}. {day} in 24 h ({dayForest} in forest), {week} in 7 days ({weekForest} in forest).",
+    "popupTitle": "Active fire",
+    "popupTime": "Detected",
+    "popupFrp": "Fire radiative power (FRP)",
+    "popupConf": "Confidence",
+    "popupForest": "In forest",
+    "yes": "Yes",
+    "no": "No",
+    "conf": {
+      "l": "Low",
+      "n": "Nominal",
+      "h": "High"
+    }
+  },
+  "draw": {
+    "start": "Draw area",
+    "cancel": "Cancel drawing",
+    "hint": "Click on the map to add vertices; click the first point to close.",
+    "area": "Area: {area}",
+    "tooLarge": "Area too large: must be below {max}.",
+    "created": "Analysing the drawn area",
+    "error": "Could not save the area",
+    "name": "Drawn area"
+  },
+  "chart": {
+    "loss": "Loss by year, ha",
+    "fwi": "Daily FWI (area mean)",
+    "year": "Year",
+    "date": "Date",
+    "aria": "{title} chart"
+  },
+  "report": {
+    "building": "Preparing the PDF report…",
+    "ready": "PDF report ready — downloading",
+    "failed": "Could not produce the PDF report",
+    "hint": "PDF with every module's result, rule-based recommendations, methods and sources for the selected area (module 07)."
   }
 }

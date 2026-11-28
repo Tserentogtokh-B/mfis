@@ -79,6 +79,37 @@ export const COLORMAPS = {
 
 export const FIRMS_POINT = { color: "#D55E00", stroke: "#FFFFFF" } as const;
 
+/** Live (NRT) detections: same vermillion, brighter halo for the last 24 hours. */
+export const LIVE_FIRE = { color: "#D55E00", fresh: "#FF7A1A", halo: "#FDBA74" } as const;
+
+/** National tree-cover share (WorldCover): sparse and dense classes of the forest colour. */
+export const TREE_SHARE = [
+  { min: 10, max: 49, color: "#81C784", labelKey: "tree.sparse", opacity: 0.6 },
+  { min: 50, max: 100, color: FOREST_MASK.color, labelKey: "tree.dense", opacity: 0.75 },
+] as const;
+
+/** FWI danger classes (EFFIS/GWIS, top two merged) on the YlOrRd ramp of the risk layer. */
+export const FWI_CLASSES = [
+  { value: 1, color: "#FFFFB2", labelKey: "fwi.low" },
+  { value: 2, color: "#FECC5C", labelKey: "fwi.moderate" },
+  { value: 3, color: "#FD8D3C", labelKey: "fwi.high" },
+  { value: 4, color: "#F03B20", labelKey: "fwi.veryHigh" },
+  { value: 5, color: "#BD0026", labelKey: "fwi.extreme" },
+] as const;
+
+/** TiTiler colormap for integer ranges (e.g. 0-100 % shares): every value gets its range colour. */
+export function rangeColormap(
+  ranges: readonly { min: number; max: number; color: string; opacity: number }[],
+): Record<string, [number, number, number, number]> {
+  const out: Record<string, [number, number, number, number]> = {};
+  for (const r of ranges) {
+    const [red, green, blue] = [1, 3, 5].map((k) => parseInt(r.color.slice(k, k + 2), 16));
+    const alpha = Math.round(Math.min(1, Math.max(0, r.opacity)) * 255);
+    for (let v = r.min; v <= r.max; v += 1) out[String(v)] = [red, green, blue, alpha];
+  }
+  return out;
+}
+
 /** Overlay styling for the selected AOI on the map. */
 export const AOI_STYLE = {
   line: UI_COLORS.primary,
@@ -86,6 +117,16 @@ export const AOI_STYLE = {
   casing: "#FFFFFF",
   casingDark: "#09090B",
   fillOpacity: 0.07,
+} as const;
+
+/** Admin boundary and hover colours on the basemap (zinc greys, forest-green hover). */
+export const ADMIN_STYLE = {
+  aimag: "#52525B",
+  aimagDark: "#A1A1AA",
+  sum: "#A1A1AA",
+  sumDark: "#71717A",
+  hover: UI_COLORS.primary,
+  hoverDark: "#4ADE80",
 } as const;
 
 /** Return the class a value falls into (classes sorted by ascending `min`). */

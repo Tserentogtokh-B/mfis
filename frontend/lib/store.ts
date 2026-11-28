@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-import { YEAR_RANGE } from "./config";
+import { DEFAULT_YEAR, YEAR_RANGE } from "./config";
 
 export type FitRequest = { bbox: [number, number, number, number]; nonce: number };
 
@@ -35,14 +35,15 @@ type DashboardState = {
 
 export const useDashboard = create<DashboardState>((set) => ({
   aoiId: null,
-  year: YEAR_RANGE.max,
+  year: DEFAULT_YEAR,
   playing: false,
   leftOpen: true,
   mobileAnalysisOpen: false,
   searchOpen: false,
   fit: null,
   showBoundaries: true,
-  activeLayers: [],
+  // The live fire feed is on by default: the dashboard opens on what is burning now.
+  activeLayers: ["live-fires"],
   toggleLayer: (slug) =>
     set((s) => ({
       activeLayers: s.activeLayers.includes(slug)

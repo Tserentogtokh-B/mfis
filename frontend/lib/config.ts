@@ -18,4 +18,14 @@ export const MONGOLIA_BOUNDS: [[number, number], [number, number]] = [
   [124.5, 53.0],
 ];
 
-export const YEAR_RANGE = { min: 2001, max: 2025 } as const;
+/** Timeline years: Hansen loss starts in 2001; FIRMS NRT keeps the current year live. */
+export const YEAR_RANGE = { min: 2001, max: 2026 } as const;
+
+/** Year shown on load: the latest year with complete annual products (loss, NDVI, health). */
+export const DEFAULT_YEAR = 2025;
+
+/** Refresh of the near-real-time fire feed in the browser (the server refreshes every 15 min). */
+export const LIVE_REFRESH_MS = 60_000;
+
+/** Largest drawn AOI (km²); mirrors `aoi.max_area_km2` in pipelines/config/mfis.yaml (API-enforced). */
+export const AOI_MAX_KM2 = 15_000;

@@ -1,8 +1,10 @@
 "use client";
 
-import { BookOpen, ChevronDown, Database, FileDown } from "lucide-react";
+import { BookOpen, ChevronDown, Database } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { MetricChart } from "@/components/charts/metric-chart";
+import { PdfButton } from "@/components/layout/pdf-button";
 import { MetricValue } from "@/components/panels/metric-value";
 import { ModelBriefBlock } from "@/components/panels/model-brief";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +59,11 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
   const headingId = `card-${summary.module}`;
 
   return (
-    <Card className="gap-3 py-4 shadow-none" aria-labelledby={headingId} role="region">
+    <Card
+      className="hover:border-brand/30 gap-3 py-4 shadow-none transition-[border-color,box-shadow] duration-300 hover:shadow-md"
+      aria-labelledby={headingId}
+      role="region"
+    >
       <CardHeader className="gap-2 px-4">
         <div className="flex items-center justify-between gap-2">
           <ModuleKicker id={summary.module} />
@@ -71,9 +77,11 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
         {metric ? (
           <div className="flex flex-col gap-4">
             <MetricValue metric={metric} />
+            {metric.series && <MetricChart metricKey={metric.key} series={metric.series} />}
             {more.map((m) => (
-              <div key={m.key} className="border-t pt-3">
+              <div key={m.key} className="flex flex-col gap-3 border-t pt-3">
                 <MetricValue metric={m} size="md" />
+                {m.series && <MetricChart metricKey={m.key} series={m.series} />}
               </div>
             ))}
           </div>
@@ -111,7 +119,7 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
               <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" aria-hidden />
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="flex flex-col gap-2 pt-2 text-[13px]">
+          <CollapsibleContent className="collapsible-anim flex flex-col gap-2 pt-2 text-[13px]">
             <div>
               <div className="text-muted-foreground mb-1 text-xs">{t("analysis.dataSources")}</div>
               <ul className="flex flex-wrap gap-1.5">
@@ -158,11 +166,8 @@ export function ReportCard({ summary }: { summary: ModuleSummary }) {
         </h3>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 px-4">
-        <p className="text-muted-foreground text-[13px] leading-snug">{t("modules.m07.pending")}</p>
-        <Button disabled variant="outline" className="w-full gap-2" aria-describedby="card-m07">
-          <FileDown aria-hidden />
-          {t("topbar.pdf")}
-        </Button>
+        <p className="text-muted-foreground text-[13px] leading-snug">{t("report.hint")}</p>
+        <PdfButton variant="card" />
       </CardContent>
     </Card>
   );

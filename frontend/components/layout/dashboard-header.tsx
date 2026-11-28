@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, FileDown, Layers, PanelRightOpen, Search } from "lucide-react";
+import { ChevronDown, Layers, PanelRightOpen, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { PdfButton } from "@/components/layout/pdf-button";
 import { SiteHeader, navControl } from "@/components/layout/site-header";
 import { LayerPanelContent } from "@/components/panels/layer-panel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -98,22 +99,16 @@ export function DashboardHeader() {
           </div>
           <Tooltip>
             <TooltipTrigger asChild>
-              {/* span keeps the tooltip reachable while the button is disabled */}
-              <span tabIndex={0} className="hidden rounded-full sm:inline-flex">
-                <button
-                  type="button"
-                  disabled
+              <span className="hidden rounded-full sm:inline-flex">
+                <PdfButton
                   className={cn(
                     navControl,
-                    "bg-emerald-500/90 text-emerald-950 hover:bg-emerald-500 disabled:opacity-60",
+                    "bg-emerald-500/90 text-emerald-950 hover:bg-emerald-400 disabled:opacity-60",
                   )}
-                >
-                  <FileDown className="size-4" aria-hidden />
-                  <span className="hidden 2xl:inline">{t("topbar.pdf")}</span>
-                </button>
+                />
               </span>
             </TooltipTrigger>
-            <TooltipContent>{t("topbar.pdfSoon")}</TooltipContent>
+            <TooltipContent>{t("report.hint")}</TooltipContent>
           </Tooltip>
           <button
             type="button"

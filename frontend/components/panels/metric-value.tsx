@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Metric } from "@/lib/api";
 import { formatDate, formatInterval, formatQuantity } from "@/lib/format";
 import { useAppLocale } from "@/lib/use-app-locale";
+import { useCountUp } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 const CONFIDENCE_STYLE: Record<Metric["confidence"], string> = {
@@ -22,6 +23,8 @@ export function MetricValue({ metric, size = "lg" }: { metric: Metric; size?: "l
   const t = useTranslations();
   const locale = useAppLocale();
   const explanation = locale === "mn" ? metric.explanation_mn : metric.explanation_en;
+  // Count up to the value once (the exact value is always in the accessible text).
+  const shown = useCountUp(metric.value, size === "lg" ? 900 : 600);
 
   return (
     <div className="flex flex-col gap-2" data-metric={metric.key}>
@@ -37,7 +40,14 @@ export function MetricValue({ metric, size = "lg" }: { metric: Metric; size?: "l
             size === "lg" ? "text-[28px] leading-8" : "text-xl",
           )}
         >
-          {formatQuantity(metric.value, metric.unit, locale)}
+          {shown === metric.value ? (
+            formatQuantity(metric.value, metric.unit, locale)
+          ) : (
+            <>
+              <span aria-hidden>{formatQuantity(shown, metric.unit, locale)}</span>
+              <span className="sr-only">{formatQuantity(metric.value, metric.unit, locale)}</span>
+            </>
+          )}
         </span>
         {metric.ci95 && (
           <span className="text-muted-foreground text-xs tabular-nums">

@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+
 import { AlertTriangle, Info, Maximize2, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -188,10 +190,16 @@ export function AnalysisPanelContent() {
     <div className="flex flex-col gap-4 pb-4">
       <AoiHeader summary={data} aoi={aoi.data} />
       <div className="flex flex-col gap-3 px-4">
-        {cards.map((m) => (
-          <ModuleCard key={m.module} summary={m} />
+        {cards.map((m, i) => (
+          <div key={m.module} className="card-rise" style={{ "--stagger": i } as CSSProperties}>
+            <ModuleCard summary={m} />
+          </div>
         ))}
-        {report && <ReportCard summary={report} />}
+        {report && (
+          <div className="card-rise" style={{ "--stagger": cards.length } as CSSProperties}>
+            <ReportCard summary={report} />
+          </div>
+        )}
         {later.length > 0 && <UpcomingModules modules={later} />}
       </div>
     </div>

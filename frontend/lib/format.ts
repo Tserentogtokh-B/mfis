@@ -152,3 +152,27 @@ export function monthLabel(month: number, locale: AppLocale = "mn"): string {
     Date.UTC(2000, month - 1, 1),
   );
 }
+
+/** Instant in Ulaanbaatar time (UTC+8), e.g. "2026 оны 11-р сарын 27, 18:21". */
+export function formatDateTime(iso: string, locale: AppLocale = "mn"): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "—";
+  const local = new Date(t + 8 * 3600 * 1000); // fixed UTC+8, no DST in Mongolia
+  const day = local.toISOString().slice(0, 10);
+  const hm = local.toISOString().slice(11, 16);
+  return `${formatDate(day, locale)}, ${hm}`;
+}
+
+/** Elapsed time, e.g. "5 мин өмнө" / "3 h ago"; ``labels`` come from messages (live.*). */
+export function formatAgo(
+  iso: string,
+  now: number,
+  labels: { justNow: string; minutes: (n: number) => string; hours: (n: number) => string },
+): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "—";
+  const minutes = Math.max(0, Math.round((now - t) / 60_000));
+  if (minutes < 1) return labels.justNow;
+  if (minutes < 60) return labels.minutes(minutes);
+  return labels.hours(Math.round(minutes / 60));
+}

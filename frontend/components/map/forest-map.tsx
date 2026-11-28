@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { Home, Maximize2, MousePointerClick } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
-import type { ExpressionSpecification, MapLayerMouseEvent } from "maplibre-gl";
+import type { ErrorEvent, ExpressionSpecification, MapLayerMouseEvent } from "maplibre-gl";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,28 +17,52 @@ import MapGL, {
   type MapRef,
 } from "react-map-gl/maplibre";
 import { toast } from "sonner";
+import { create } from "zustand";
 
+import { BrandMark } from "@/components/brand";
+import { DrawControl } from "@/components/map/draw-control";
+import { LiveFires } from "@/components/map/live-fires";
+import { ANCHORS, RasterLayers } from "@/components/map/raster-layers";
+import { BASE_LAYERS } from "@/components/panels/layer-panel";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BASEMAPS, INITIAL_VIEW, MARTIN_URL, MONGOLIA_BOUNDS } from "@/lib/config";
-import { AOI_STYLE, FIRMS_POINT } from "@/lib/palettes";
-import { RasterLayers } from "@/components/map/raster-layers";
-import { BASE_LAYERS } from "@/components/panels/layer-panel";
 import { groupBySlug, pickLayer } from "@/lib/layers";
+import { ADMIN_STYLE, AOI_STYLE, FIRMS_POINT } from "@/lib/palettes";
 import { useAoi, useErrorMessage, useLayers, usePilotAoi, useSelectAdminUnit } from "@/lib/queries";
 import { useDashboard } from "@/lib/store";
 import { useAppLocale } from "@/lib/use-app-locale";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 const ADMIN_SOURCE = "admin-units";
 const ADMIN_LAYER = "admin_unit";
 const SUM_FILL = "sum-hit";
+const AIMAG_FILL = "aimag-hit";
+/** Sums are clickable (and outlined) from this zoom; below it a click selects the aimag. */
+const SUM_ZOOM = 5.5;
 const isSum: ExpressionSpecification = ["==", ["get", "level"], "sum"];
 const isAimag: ExpressionSpecification = ["==", ["get", "level"], "aimag"];
 
-type Hover = { id: number; name: string; x: number; y: number } | null;
+/** Hover tooltip state outside React's map tree, so mouse moves re-render only the tooltip. */
+const useHover = create<{ name: string; x: number; y: number } | null>(() => null);
+
+function HoverTooltip() {
+  const hover = useHover();
+  if (!hover) return null;
+  return (
+    <div
+      className="bg-popover/95 text-popover-foreground pointer-events-none absolute z-10 rounded-md border px-2 py-1 text-xs font-medium shadow-md backdrop-blur"
+      style={{ left: hover.x + 12, top: hover.y + 12 }}
+    >
+      {hover.name}
+    </div>
+  );
+}
 
 /** Context rasters drawn under basemap labels and under data layers. */
 const BASE_LAYER_SLUGS = new Set<string>(BASE_LAYERS.map((b) => b.slug));
+/** Layers that are not TiTiler rasters (vector or GeoJSON). */
+const NON_RASTER = new Set(["active-fires", "live-fires"]);
 
 function firstSymbolLayer(map: maplibregl.Map): string | undefined {
   return map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
@@ -47,16 +71,20 @@ function firstSymbolLayer(map: maplibregl.Map): string | undefined {
 // Serve MapLibre's worker from public/ (see scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.href).href);
 
-/** Main MapLibre map: basemap, admin boundaries (Martin MVT), selected AOI (CLAUDE.md §6.1). */
+/** Main MapLibre map: basemap, admin boundaries (Martin MVT), layers, AOI (CLAUDE.md §6.1). */
 export default function ForestMap() {
   const t = useTranslations();
   const locale = useAppLocale();
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === "dark";
+  const reduced = useReducedMotion();
   const mapRef = useRef<MapRef>(null);
   const hoverId = useRef<number | null>(null);
-  const [hover, setHover] = useState<Hover>(null);
+  const tileErrorShown = useRef(false);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [labelLayerId, setLabelLayerId] = useState<string | undefined>(undefined);
+  const [styleKey, setStyleKey] = useState(0);
 
   usePilotAoi();
   const aoiId = useDashboard((s) => s.aoiId);
@@ -67,23 +95,28 @@ export default function ForestMap() {
   const year = useDashboard((s) => s.year);
   const activeSlugs = useDashboard((s) => s.activeLayers);
   const firesOn = activeSlugs.includes("active-fires");
+  const liveOn = activeSlugs.includes("live-fires");
   const layers = useLayers();
-  const bySlug = groupBySlug(layers.data ?? []);
-  const activeLayers = activeSlugs
-    .map((slug) => pickLayer(bySlug.get(slug), year).layer)
-    .filter((l): l is NonNullable<typeof l> => l !== null);
-  const baseLayers = activeLayers.filter((l) => BASE_LAYER_SLUGS.has(l.slug));
-  const dataLayers = activeLayers.filter((l) => !BASE_LAYER_SLUGS.has(l.slug));
-  const [labelLayerId, setLabelLayerId] = useState<string | undefined>(undefined);
-  const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
-  const anchorBelowLabels =
-    labelLayerId && mapInstance?.getLayer(labelLayerId) ? labelLayerId : SUM_FILL;
-  const firstDataId = dataLayers.length > 0 ? `raster-${dataLayers[0].slug}` : undefined;
-  // Only anchor to layers that already exist (data rasters appear once their bounds load).
-  const anchorBelowData =
-    firstDataId && mapInstance?.getLayer(firstDataId) ? firstDataId : anchorBelowLabels;
+  const { baseLayers, dataLayers } = useMemo(() => {
+    const bySlug = groupBySlug(layers.data ?? []);
+    const active = activeSlugs
+      .filter((slug) => !NON_RASTER.has(slug))
+      .map((slug) => pickLayer(bySlug.get(slug), year).layer)
+      .filter((l): l is NonNullable<typeof l> => l !== null);
+    return {
+      baseLayers: active.filter((l) => BASE_LAYER_SLUGS.has(l.slug)),
+      dataLayers: active.filter((l) => !BASE_LAYER_SLUGS.has(l.slug)),
+    };
+  }, [layers.data, activeSlugs, year]);
   const select = useSelectAdminUnit();
   const errorMessage = useErrorMessage();
+
+  // A basemap that never finishes loading (blocked tiles, WebGL failure) shows an error.
+  useEffect(() => {
+    if (loaded) return;
+    const id = window.setTimeout(() => setFailed(true), 30_000);
+    return () => window.clearTimeout(id);
+  }, [loaded]);
 
   // Fit requests from the store (search selection, "fit" buttons, initial pilot).
   useEffect(() => {
@@ -96,9 +129,49 @@ export default function ForestMap() {
         [minx, miny],
         [maxx, maxy],
       ],
-      { padding: wide ? 72 : 32, duration: 900, maxZoom: 10 },
+      { padding: wide ? 72 : 32, duration: reduced ? 0 : 1100, maxZoom: 10, essential: true },
     );
-  }, [fit, loaded]);
+  }, [fit, loaded, reduced]);
+
+  // Selected AOI outline "draws itself" (marching dashes) for a moment after selection.
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !aoi.data || reduced) return;
+    const steps: [number, number, number][] = [
+      [0, 4, 3],
+      [0.5, 4, 2.5],
+      [1, 4, 2],
+      [1.5, 4, 1.5],
+      [2, 4, 1],
+      [2.5, 4, 0.5],
+      [3, 4, 0],
+      [0, 0.5, 3, 3.5],
+      [0, 1, 3, 3],
+      [0, 1.5, 3, 2.5],
+      [0, 2, 3, 2],
+      [0, 2.5, 3, 1.5],
+      [0, 3, 3, 1],
+      [0, 3.5, 3, 0.5],
+    ] as unknown as [number, number, number][];
+    let i = 0;
+    let frame = 0;
+    let last = 0;
+    const until = performance.now() + 2200;
+    const tick = (now: number) => {
+      if (!map.getLayer("aoi-line")) return;
+      if (now > until) {
+        map.setPaintProperty("aoi-line", "line-dasharray", [1, 0]);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+      if (now - last < 50) return;
+      last = now;
+      map.setPaintProperty("aoi-line", "line-dasharray", steps[i % steps.length]);
+      i += 1;
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [aoi.data, reduced, styleKey]);
 
   const setHoverState = useCallback((id: number | null) => {
     const map = mapRef.current?.getMap();
@@ -118,27 +191,28 @@ export default function ForestMap() {
   const onMouseMove = useCallback(
     (e: MapLayerMouseEvent) => {
       const f = e.features?.[0];
+      const canvas = mapRef.current?.getMap().getCanvas();
       if (!f || f.id === undefined) {
-        setHoverState(null);
-        setHover(null);
+        if (hoverId.current !== null) setHoverState(null);
+        useHover.setState(null, true);
+        if (canvas) canvas.style.cursor = "";
         return;
       }
       const id = Number(f.id);
       if (hoverId.current !== id) setHoverState(id);
       const props = f.properties as { name_mn?: string; name_en?: string };
-      setHover({
-        id,
-        name: (locale === "mn" ? props.name_mn : props.name_en) ?? "",
-        x: e.point.x,
-        y: e.point.y,
-      });
+      useHover.setState(
+        { name: (locale === "mn" ? props.name_mn : props.name_en) ?? "", x: e.point.x, y: e.point.y },
+        true,
+      );
+      if (canvas) canvas.style.cursor = "pointer";
     },
     [locale, setHoverState],
   );
 
   const onMouseLeave = useCallback(() => {
     setHoverState(null);
-    setHover(null);
+    useHover.setState(null, true);
   }, [setHoverState]);
 
   const onClick = useCallback(
@@ -152,18 +226,59 @@ export default function ForestMap() {
     [select, t, errorMessage],
   );
 
+  const initialised = useRef(false);
+  const init = useCallback((map: maplibregl.Map) => {
+    if (initialised.current) return;
+    initialised.current = true;
+    // Start with the attribution collapsed to its (i) button; it expands on click.
+    map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    setLabelLayerId(firstSymbolLayer(map) ?? "");
+    map.on("style.load", () => {
+      setLabelLayerId(firstSymbolLayer(map) ?? "");
+      setStyleKey((k) => k + 1);
+    });
+    setLoaded(true);
+    setFailed(false);
+  }, []);
+
+  const onError = useCallback(
+    (e: ErrorEvent & { sourceId?: string }) => {
+      if (!loaded) {
+        console.warn("map error", e.error);
+        return;
+      }
+      // One toast per session for failing data tiles (basemap glyph/sprite misses are ignored).
+      if (e.sourceId && !tileErrorShown.current && !e.sourceId.startsWith("openmaptiles")) {
+        tileErrorShown.current = true;
+        toast.warning(t("map.tileError"));
+      }
+    },
+    [loaded, t],
+  );
+
   const colors = useMemo(
     () => ({
       aoiLine: dark ? AOI_STYLE.lineDark : AOI_STYLE.line,
       aoiCasing: dark ? AOI_STYLE.casingDark : AOI_STYLE.casing,
-      aimag: dark ? "#a1a1aa" : "#52525b",
-      sum: dark ? "#71717a" : "#a1a1aa",
-      hover: dark ? "#4ade80" : "#166534",
+      aimag: dark ? ADMIN_STYLE.aimagDark : ADMIN_STYLE.aimag,
+      sum: dark ? ADMIN_STYLE.sumDark : ADMIN_STYLE.sum,
+      hover: dark ? ADMIN_STYLE.hoverDark : ADMIN_STYLE.hover,
     }),
     [dark],
   );
 
+  const mapLocale = useMemo(
+    () => ({
+      "NavigationControl.ZoomIn": t("map.zoomIn"),
+      "NavigationControl.ZoomOut": t("map.zoomOut"),
+      "NavigationControl.ResetBearing": t("map.resetBearing"),
+      "AttributionControl.ToggleAttribution": t("map.attribution"),
+    }),
+    [t],
+  );
+
   const visibility = showBoundaries ? "visible" : "none";
+  const anchorsReady = loaded && labelLayerId !== undefined;
 
   return (
     <div className="bg-map-surface relative h-full w-full" role="region" aria-label={t("map.label")}>
@@ -172,6 +287,7 @@ export default function ForestMap() {
         mapLib={maplibregl}
         initialViewState={INITIAL_VIEW}
         mapStyle={dark ? BASEMAPS.dark : BASEMAPS.light}
+        locale={mapLocale}
         maxBounds={[
           MONGOLIA_BOUNDS[0][0] - 15,
           MONGOLIA_BOUNDS[0][1] - 8,
@@ -183,27 +299,35 @@ export default function ForestMap() {
         dragRotate={false}
         pitchWithRotate={false}
         attributionControl={false}
-        interactiveLayerIds={showBoundaries ? [SUM_FILL] : []}
+        interactiveLayerIds={showBoundaries ? [SUM_FILL, AIMAG_FILL] : []}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
         onClick={onClick}
-        onLoad={(e) => {
-          // Start with the attribution collapsed to its (i) button; it expands on click.
-          e.target
-            .getContainer()
-            .querySelector(".maplibregl-ctrl-attrib")
-            ?.classList.remove("maplibregl-compact-show");
-          setMapInstance(e.target);
-          setLabelLayerId(firstSymbolLayer(e.target));
-          e.target.on("style.load", () => setLabelLayerId(firstSymbolLayer(e.target)));
-          setLoaded(true);
+        onLoad={(e) => init(e.target)}
+        // Show the map as soon as the style is ready instead of waiting for every tile.
+        onStyleData={(e) => {
+          if (!loaded && e.target.isStyleLoaded()) init(e.target);
         }}
-        onError={(e) => {
-          if (!loaded) console.warn("map error", e.error);
-        }}
-        cursor={hover ? "pointer" : "grab"}
+        onError={onError}
         style={{ width: "100%", height: "100%" }}
       >
+        {anchorsReady && (
+          <>
+            {/* Stacking: basemap < context rasters < data rasters < hatching < labels. */}
+            {[ANCHORS.base, ANCHORS.data, ANCHORS.overlay].map((id) => (
+              <Layer
+                key={`${id}-${styleKey}`}
+                id={id}
+                type="background"
+                layout={{ visibility: "none" }}
+                beforeId={labelLayerId || undefined}
+              />
+            ))}
+            <RasterLayers layers={baseLayers} year={year} beforeId={ANCHORS.base} />
+            <RasterLayers layers={dataLayers} year={year} beforeId={ANCHORS.data} />
+          </>
+        )}
+
         <Source
           id={ADMIN_SOURCE}
           type="vector"
@@ -212,10 +336,23 @@ export default function ForestMap() {
           attribution="geoBoundaries (ODbL / CC BY 3.0 IGO)"
         >
           <Layer
+            id={AIMAG_FILL}
+            type="fill"
+            source-layer={ADMIN_LAYER}
+            filter={isAimag}
+            maxzoom={SUM_ZOOM}
+            layout={{ visibility }}
+            paint={{
+              "fill-color": colors.hover,
+              "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.1, 0],
+            }}
+          />
+          <Layer
             id={SUM_FILL}
             type="fill"
             source-layer={ADMIN_LAYER}
             filter={isSum}
+            minzoom={SUM_ZOOM}
             layout={{ visibility }}
             paint={{
               "fill-color": colors.hover,
@@ -227,7 +364,7 @@ export default function ForestMap() {
             type="line"
             source-layer={ADMIN_LAYER}
             filter={isSum}
-            minzoom={5}
+            minzoom={SUM_ZOOM}
             layout={{ visibility, "line-join": "round" }}
             paint={{
               "line-color": colors.sum,
@@ -247,38 +384,17 @@ export default function ForestMap() {
             }}
           />
           <Layer
-            id="sum-hover-line"
+            id="admin-hover-line"
             type="line"
             source-layer={ADMIN_LAYER}
-            filter={isSum}
             layout={{ visibility }}
             paint={{
               "line-color": colors.hover,
-              "line-width": 1.6,
-              "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0],
+              "line-width": 1.8,
+              "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0],
             }}
           />
         </Source>
-
-        {loaded && (
-          <>
-            <RasterLayers
-              layers={baseLayers.filter((l) => l.slug === "s2-truecolor")}
-              year={year}
-              opacity={1}
-              beforeId={
-                mapInstance?.getLayer("raster-hillshade") ? "raster-hillshade" : anchorBelowData
-              }
-            />
-            <RasterLayers
-              layers={baseLayers.filter((l) => l.slug === "hillshade")}
-              year={year}
-              opacity={dark ? 0.5 : 0.4}
-              beforeId={anchorBelowData}
-            />
-            <RasterLayers layers={dataLayers} year={year} beforeId={SUM_FILL} />
-          </>
-        )}
 
         {aoi.data && (
           <Source id="aoi" type="geojson" data={aoi.data}>
@@ -318,94 +434,90 @@ export default function ForestMap() {
                 "circle-color": FIRMS_POINT.color,
                 "circle-stroke-color": FIRMS_POINT.stroke,
                 "circle-stroke-width": 0.8,
-                "circle-opacity": 0.9,
+                "circle-opacity": 0.85,
                 "circle-radius": [
                   "interpolate",
                   ["linear"],
-                  ["coalesce", ["get", "frp"], 1],
-                  0,
-                  2.5,
-                  20,
+                  ["zoom"],
                   4,
-                  100,
-                  7,
-                  500,
+                  ["interpolate", ["linear"], ["coalesce", ["get", "frp"], 1], 0, 1.8, 100, 3.5, 500, 6],
                   10,
+                  ["interpolate", ["linear"], ["coalesce", ["get", "frp"], 1], 0, 4, 100, 7, 500, 11],
                 ],
               }}
             />
           </Source>
         )}
 
+        {loaded && <LiveFires visible={liveOn} />}
+
         <NavigationControl position="top-right" showCompass visualizePitch={false} />
         <ScaleControl position="bottom-left" unit="metric" maxWidth={120} />
-        <AttributionControl
-          position="bottom-right"
-          compact
-          customAttribution="Hansen et al. (2013) UMD/Google/USGS/NASA"
-        />
-      </MapGL>
+        <AttributionControl position="bottom-right" compact />
 
-      {/* Custom controls */}
-      <div className="absolute top-[106px] right-[10px] flex flex-col gap-1.5">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              className="bg-card size-[29px] shadow-sm"
-              aria-label={t("map.fit")}
-              disabled={!aoi.data}
-              onClick={() => aoi.data && requestFit(aoi.data.bbox)}
-            >
-              <Maximize2 aria-hidden />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="left">{t("map.fit")}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              className="bg-card size-[29px] shadow-sm"
-              aria-label={t("map.home")}
-              onClick={() =>
-                requestFit([
-                  MONGOLIA_BOUNDS[0][0],
-                  MONGOLIA_BOUNDS[0][1],
-                  MONGOLIA_BOUNDS[1][0],
-                  MONGOLIA_BOUNDS[1][1],
-                ])
-              }
-            >
-              <Home aria-hidden />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="left">{t("map.home")}</TooltipContent>
-        </Tooltip>
-      </div>
+        {/* Custom controls under the navigation buttons */}
+        <div className="absolute top-[106px] right-[10px] flex flex-col gap-1.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon-sm"
+                variant="outline"
+                className="bg-card size-[29px] shadow-sm"
+                aria-label={t("map.fit")}
+                disabled={!aoi.data}
+                onClick={() => aoi.data && requestFit(aoi.data.bbox)}
+              >
+                <Maximize2 aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left">{t("map.fit")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon-sm"
+                variant="outline"
+                className="bg-card size-[29px] shadow-sm"
+                aria-label={t("map.home")}
+                onClick={() =>
+                  requestFit([
+                    MONGOLIA_BOUNDS[0][0],
+                    MONGOLIA_BOUNDS[0][1],
+                    MONGOLIA_BOUNDS[1][0],
+                    MONGOLIA_BOUNDS[1][1],
+                  ])
+                }
+              >
+                <Home aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left">{t("map.home")}</TooltipContent>
+          </Tooltip>
+          {loaded && <DrawControl />}
+        </div>
+      </MapGL>
 
       {/* Hint chip */}
       <div className="pointer-events-none absolute top-3 left-1/2 hidden -translate-x-1/2 sm:block">
-        <div className="bg-card/90 text-muted-foreground flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">
+        <div className="bg-card/90 text-muted-foreground animate-in fade-in-0 slide-in-from-top-2 flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur duration-700">
           <MousePointerClick className="size-3.5" aria-hidden />
           {t("map.clickHint")}
         </div>
       </div>
 
-      {hover && (
-        <div
-          className="bg-popover text-popover-foreground pointer-events-none absolute z-10 rounded-md border px-2 py-1 text-xs font-medium shadow-md"
-          style={{ left: hover.x + 12, top: hover.y + 12 }}
-        >
-          {hover.name}
-        </div>
-      )}
+      <HoverTooltip />
 
       {!loaded && (
-        <div className="bg-map-surface text-muted-foreground absolute inset-0 grid place-items-center text-sm">
-          {t("map.loading")}
+        <div
+          className="bg-map-surface text-muted-foreground absolute inset-0 grid place-items-center"
+          role="status"
+        >
+          <div className="flex flex-col items-center gap-3">
+            <span className={failed ? "opacity-60" : "map-loader"} aria-hidden>
+              <BrandMark className="size-12" />
+            </span>
+            <p className="text-sm">{failed ? t("map.loadError") : t("map.loading")}</p>
+          </div>
         </div>
       )}
     </div>

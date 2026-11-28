@@ -17,6 +17,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { LiveStatus } from "@/components/layout/live-status";
 import { formatToday } from "@/lib/format";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
@@ -171,6 +172,7 @@ export function SiteHeader({
           {links.slice(1)}
         </nav>
         <div className="flex flex-1 items-center justify-end gap-1.5 lg:flex-none">
+          <LiveStatus className="hidden md:inline-flex" />
           {actions}
           <LocaleSwitch />
           <ThemeMenu />

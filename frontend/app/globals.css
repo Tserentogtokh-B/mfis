@@ -243,3 +243,123 @@
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: auto, 90px 90px, 90px 90px;
 }
+
+/* ------------------------------------------------------------- motion (§6.5: all respect
+   prefers-reduced-motion through the global rule above) */
+@keyframes mfis-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  80%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+/* Live-feed dot and live-fire legend halo. */
+.live-ping {
+  animation: mfis-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes mfis-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+/* Loading placeholders: a soft light sweep instead of a blink. */
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--muted) 30%,
+    color-mix(in oklch, var(--muted) 55%, var(--background)) 50%,
+    var(--muted) 70%
+  );
+  background-size: 200% 100%;
+  animation: mfis-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes mfis-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Analysis cards rise in one after another (`--stagger` = card index). */
+.card-rise {
+  animation: mfis-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 70ms);
+}
+
+@keyframes mfis-grow {
+  0%,
+  100% {
+    transform: scale(0.92);
+    filter: drop-shadow(0 0 0 rgb(22 101 52 / 0));
+  }
+  50% {
+    transform: scale(1.04);
+    filter: drop-shadow(0 6px 14px rgb(22 101 52 / 35%));
+  }
+}
+/* Map loading mark: a breathing larch. */
+.map-loader {
+  display: inline-flex;
+  animation: mfis-grow 1.8s ease-in-out infinite;
+}
+
+/* Radix collapsibles open and close smoothly (height from Radix's CSS variable). */
+@keyframes mfis-collapse-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+@keyframes mfis-collapse-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+.collapsible-anim {
+  overflow: hidden;
+}
+.collapsible-anim[data-state="open"] {
+  animation: mfis-collapse-down 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.collapsible-anim[data-state="closed"] {
+  animation: mfis-collapse-up 0.2s ease-in;
+}
+
+/* Popups on the map follow the card style. */
+.mfis-popup .maplibregl-popup-content {
+  border-radius: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 35%);
+}
+.mfis-popup .maplibregl-popup-tip {
+  border-top-color: var(--popover) !important;
+  border-bottom-color: var(--popover) !important;
+}
+.mfis-popup .maplibregl-popup-close-button {
+  color: var(--muted-foreground);
+  padding: 0.2rem 0.45rem;
+}
