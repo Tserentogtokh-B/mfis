@@ -93,7 +93,11 @@ def danger(susceptibility: np.ndarray, fwi_class: np.ndarray) -> np.ndarray:
 
 
 def latest_era5_day() -> date:
-    """Newest day whose 24 hours ending at local noon are all in ERA5-Land (GEE)."""
+    """Newest day whose 24 hours ending at local noon are all in ERA5-Land (GEE).
+
+    The newest hours of the collection can arrive incomplete, so candidate days are checked
+    back from the newest hour until one has all 24 hourly images.
+    """
     today = datetime.now(UTC).date()
     col = ee.ImageCollection(hourly_id()).filterDate(
         (today - timedelta(days=30)).isoformat(), (today + timedelta(days=1)).isoformat()
@@ -101,7 +105,17 @@ def latest_era5_day() -> date:
     last_ms = int(col.aggregate_max("system:time_start").getInfo())
     last = datetime.fromtimestamp(last_ms / 1000, tz=UTC)
     noon = int(str(load_config()["m03_risk"]["local_noon_utc"]).split(":")[0])
-    return last.date() if last.hour >= noon else last.date() - timedelta(days=1)
+    day = last.date() if last.hour >= noon else last.date() - timedelta(days=1)
+    for _ in range(10):
+        end = datetime(day.year, day.month, day.day, noon, tzinfo=UTC)
+        window = col.filterDate(
+            (end - timedelta(hours=23)).isoformat(), (end + timedelta(hours=1)).isoformat()
+        )
+        if int(window.size().getInfo()) == 24:
+            return day
+        day -= timedelta(days=1)
+    msg = "no complete ERA5-Land day in the last 10 days"
+    raise RuntimeError(msg)
 
 
 def month_inputs(grid: Grid, first: date, n_days: int) -> xr.Dataset:
@@ -188,7 +202,12 @@ def write_year(year: int, out: xr.Dataset) -> LayerRecord:
 def write_latest(out: xr.Dataset) -> tuple[LayerRecord, dict[str, Any]]:
     """``fwi_latest.tif`` from the newest day with in-season cells (or the newest day)."""
     fwi = out["FWI"].sortby("lat", ascending=False).transpose("time", "lat", "lon").values
-    in_season = np.isfinite(fwi).reshape(fwi.shape[0], -1).any(axis=1)
+    land = out["tas_c"].notnull().any("time").values.sum()
+    share = np.isfinite(fwi).reshape(fwi.shape[0], -1).sum(axis=1) / max(int(land), 1)
+    # The map shows the newest day on which at least ``map_min_season_share`` of the land is
+    # in the fire season (a few late cells alone make an empty map); the cards use each
+    # AOI's own last in-season value from the daily series.
+    in_season = share >= float(_cfg()["map_min_season_share"])
     idx = int(np.flatnonzero(in_season)[-1]) if in_season.any() else fwi.shape[0] - 1
     day = str(np.datetime_as_string(out["time"].values[idx], unit="D"))
     newest = str(np.datetime_as_string(out["time"].values[-1], unit="D"))

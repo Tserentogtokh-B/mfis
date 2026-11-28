@@ -56,6 +56,7 @@ fwi:                            # phase 1e: ERA5-Land noon inputs -> CFFWIS (§7
 
 fwi_national:                   # national daily FWI (pipelines/features/fwi_national.py)
   first_year: 2024              # seasons kept as yearly COGs (one band per day)
+  map_min_season_share: 0.01    # map day = newest day with >= 1 % of land cells in season
   bbox_buffer_deg: 0.2
   classes:
     # EFFIS/GWIS fire danger classes, same for all countries: low < 11.2, moderate 11.2-21.3,

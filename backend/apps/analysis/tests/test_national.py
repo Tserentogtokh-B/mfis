@@ -113,7 +113,10 @@ def test_fwi_metric_with_season_series(api: APIClient, monkeypatch: pytest.Monke
         license="x",
         palette="fwi",
         extent_name="national",
-        legend_json={"dates": ["2026-10-19", "2026-10-20", "2026-10-21"]},
+        legend_json={
+            "dates": ["2026-10-19", "2026-10-20", "2026-10-21"],
+            "class_bounds": [11.2, 21.3, 38.0, 50.0],
+        },
     )
 
     def fake(aoi: object, layer: Layer, bidx: int, *, categorical: bool = False) -> dict[str, Any]:
@@ -126,7 +129,8 @@ def test_fwi_metric_with_season_series(api: APIClient, monkeypatch: pytest.Monke
     m03 = _module(api.get(f"/api/v1/aoi/{aoi_id}/summary").json(), "m03")
     fwi = next(m for m in m03["metrics"] if m["key"] == "fwi_latest")
     assert fwi["value"] == 22.4
+    assert fwi["as_of"] == "2026-10-20"
     assert "«Өндөр»" in fwi["explanation_mn"]  # 21.3 <= 22.4 < 38.0
     assert fwi["series"]["y"] == [15.0, 22.4, None]
-    assert "улирал дууссан" in fwi["explanation_mn"]
+    assert "улирал биш" in fwi["explanation_mn"]
     assert MetricSerializer(data=fwi).is_valid()

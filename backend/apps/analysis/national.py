@@ -157,41 +157,37 @@ def fwi_class(value: float, bounds: list[float]) -> int:
 
 
 def fwi_metric(aoi: Aoi) -> dict[str, Any] | str | None:
-    """Mean FWI of the AOI on the newest in-season ERA5-Land day, with the season series."""
-    latest = _layer("fwi-latest", aoi)
-    if not isinstance(latest, Layer):
-        return latest
-    band = cached_stats(aoi, latest, 1)
-    if band is None:
-        return PENDING
-    if not band.get("count") or band.get("mean") is None:
-        return None  # no in-season cell in the AOI on that day
-    legend = latest.legend_json
-    bounds = [float(b) for b in legend.get("class_bounds", [11.2, 21.3, 38.0, 50.0])]
-    value = float(band["mean"]) / 10.0
-    cls = fwi_class(value, bounds)
-    day = str(legend.get("date", ""))
-    newest = str(legend.get("newest_era5_day", day))
-    series = None
+    """The AOI's last in-season FWI (mean over its cells) of the current season, with the series.
+
+    The daily layer (one band per day, nodata outside the fire season) gives the AOI mean for
+    every day in one statistics request; the newest day with a value is reported.
+    """
     daily = Layer.objects.filter(slug="fwi-daily").order_by("-year").first()
-    if daily is not None:
-        allb = cached_stats(aoi, daily, ALL_BANDS)
-        if allb is None:
-            return PENDING
-        dates = list(daily.legend_json.get("dates", []))
-        means = [b.get("mean") for b in allb.get("bands", [])]
-        if dates and len(dates) == len(means):
-            series = {
-                "x": dates,
-                "y": [round(float(m) / 10.0, 1) if m is not None else None for m in means],
-                "unit": "FWI",
-                "kind": "line",
-                "thresholds": bounds,
-            }
+    if daily is None:
+        return None
+    if coverage(aoi, daily) < MIN_COVERAGE:
+        return OUTSIDE
+    allb = cached_stats(aoi, daily, ALL_BANDS)
+    if allb is None:
+        return PENDING
+    legend = daily.legend_json
+    dates = list(legend.get("dates", []))
+    means = [b.get("mean") for b in allb.get("bands", [])]
+    if not dates or len(dates) != len(means):
+        return None
+    ys = [round(float(m) / 10.0, 1) if m is not None else None for m in means]
+    filled = [i for i, v in enumerate(ys) if v is not None]
+    if not filled:
+        return None  # no in-season day in this AOI yet this year
+    last = filled[-1]
+    value = float(ys[last] or 0.0)
+    bounds = [float(b) for b in legend.get("class_bounds", [11.2, 21.3, 38.0, 50.0])]
+    cls = fwi_class(value, bounds)
+    day, newest = dates[last], dates[-1]
     ended_mn = ended_en = ""
     if newest > day:
-        ended_mn = f" {newest} хүртэлх өдрүүдэд түймрийн улирал дууссан (цас)."
-        ended_en = f" The fire season had ended by {newest} (snow)."
+        ended_mn = f" Түүнээс хойш ({newest} хүртэл) энэ бүсэд түймрийн улирал биш (цас)."
+        ended_en = f" Since then (to {newest}) this area has been outside the fire season (snow)."
     return {
         "key": "fwi_latest",
         "value": round(value, 1),
@@ -201,10 +197,10 @@ def fwi_metric(aoi: Aoi) -> dict[str, Any] | str | None:
         "as_of": day,
         "method": (
             "ERA5-Land noon (04:00 UTC) -> xclim CFFWIS, GFWED season; EFFIS/GWIS classes;"
-            f" TiTiler statistics at ≤{MAX_SIZE} px"
+            f" AOI mean per day, TiTiler statistics at ≤{MAX_SIZE} px"
         ),
         "sources": ["era5_land"],
-        "series": series,
+        "series": {"x": dates, "y": ys, "unit": "FWI", "kind": "line", "thresholds": bounds},
         "explanation_mn": (
             f"{day}-ны түймрийн цаг агаарын индекс {value:.1f} — «{FWI_CLASSES_MN[cls - 1]}»"
             f" анги (EFFIS/GWIS). ERA5-Land ~5 хоногийн хоцролттой.{ended_mn}"
