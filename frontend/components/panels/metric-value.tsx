@@ -44,6 +44,12 @@ export function MetricValue({ metric, size = "lg" }: { metric: Metric; size?: "l
             {t("analysis.ci")}: {formatInterval(metric.ci95, locale)}
           </span>
         )}
+        {!metric.ci95 && metric.interval && (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("analysis.interval", { level: Math.round(metric.interval.level * 100) })}:{" "}
+            {formatInterval(metric.interval.bounds, locale)}
+          </span>
+        )}
       </div>
       {explanation && <p className="text-[14px] leading-snug">{explanation}</p>}
       <div className="flex flex-wrap items-center gap-2">

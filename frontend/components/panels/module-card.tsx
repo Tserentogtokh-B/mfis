@@ -24,6 +24,7 @@ const STATUS_STYLE: Record<ModuleSummary["status"], string> = {
   failed: "border-transparent bg-destructive/10 text-destructive",
   not_computed: "text-muted-foreground",
   planned: "text-muted-foreground",
+  outside: "text-muted-foreground border-dashed",
 };
 
 export function StatusBadge({ status }: { status: ModuleSummary["status"] }) {
@@ -52,7 +53,7 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
   const t = useTranslations();
   const datasetLabel = useDatasetLabel();
   const spec = MODULE_CATALOG.find((m) => m.id === summary.module);
-  const metric = summary.metrics[0];
+  const [metric, ...more] = summary.metrics;
   const headingId = `card-${summary.module}`;
 
   return (
@@ -68,7 +69,14 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
       </CardHeader>
       <CardContent className="flex flex-col gap-3 px-4">
         {metric ? (
-          <MetricValue metric={metric} />
+          <div className="flex flex-col gap-4">
+            <MetricValue metric={metric} />
+            {more.map((m) => (
+              <div key={m.key} className="border-t pt-3">
+                <MetricValue metric={m} size="md" />
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="bg-muted/60 flex flex-col gap-1.5 rounded-lg border border-dashed p-3">
             <span className="text-muted-foreground text-[28px] leading-8 font-semibold" aria-hidden>
@@ -79,6 +87,8 @@ export function ModuleCard({ summary }: { summary: ModuleSummary & { module: Car
             </p>
             {summary.pending ? (
               <Skeleton className="h-4 w-3/4" aria-hidden />
+            ) : summary.status === "outside" ? (
+              <p className="text-[13px] leading-snug">{t("analysis.outside")}</p>
             ) : (
               <p className="text-[13px] leading-snug">{t(`modules.${summary.module}.pending`)}</p>
             )}

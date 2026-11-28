@@ -185,7 +185,8 @@
     "planned": "Planned",
     "ready": "Ready",
     "running": "Computing",
-    "failed": "Failed"
+    "failed": "Failed",
+    "outside": "Not covered"
   },
   "confidence": {
     "label": "Confidence",
@@ -208,6 +209,7 @@
     "asOf": "Date",
     "sources": "Sources",
     "ci": "95% confidence interval",
+    "interval": "{level}% interval",
     "whatMeans": "What does this mean?",
     "noValue": "No numeric result yet",
     "loading": "Loading analysis…",
@@ -218,7 +220,8 @@
     "reportDisabled": "Report not available yet",
     "areaMethod": "Area computed in an equal-area projection (EPSG:6933).",
     "aoiMethod": "Area chosen as the adjacent sums with the most Hansen v1.13 tree cover ≥10%.",
-    "computing": "Computing statistics for this area…"
+    "computing": "Computing statistics for this area…",
+    "outside": "This module's model was computed for the pilot area (Khentii) only. The selected area is not covered, so no number is shown."
   },
   "datasets": {
     "sentinel2_l2a": "Sentinel-2 L2A",
@@ -323,12 +326,14 @@
       "oa_vs_silver_labels": "OA — silver labels, 10 km block CV",
       "f1_forest_vs_silver_labels": "F1 (forest) — silver labels",
       "oa_reference": "OA — reference sample, area-weighted",
+      "ua_forest_reference": "UA (forest) — reference sample",
+      "pa_forest_reference": "PA (forest) — reference sample",
       "holdout_roc_auc": "ROC-AUC — temporal holdout (training region)",
       "loyo_roc_auc": "ROC-AUC — leave-one-fire-year-out CV",
       "holdout_roc_auc_pilot": "ROC-AUC — holdout, pilot area only",
       "r2": "R² — 10 km block CV",
       "rmse_mg_ha": "RMSE, Mg/ha — 10 km block CV",
-      "interval_coverage": "Coverage of the 90% band",
+      "interval_coverage": "Coverage of the 90% band (CQR, cross-conformal)",
       "r2_block_means": "R² — 10 km block means (area level)"
     }
   },

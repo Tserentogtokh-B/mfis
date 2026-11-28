@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 from django.db import transaction
 
+from apps.layers.coverage import extent_geometry
 from apps.layers.models import Layer
 
 FIELDS = (
@@ -64,11 +65,16 @@ class Command(BaseCommand):
                 **(rec.get("legend_json") or {}),
                 "_sha256": rec.get("sha256", ""),
             }
+            defaults["extent_name"] = rec.get("extent", "pilot")
+            defaults["extent"] = extent_geometry(str(defaults["extent_name"]))
             old = Layer.objects.filter(slug=rec["slug"], year=rec.get("year")).first()
             layer, _ = Layer.objects.update_or_create(
                 slug=rec["slug"], year=rec.get("year"), defaults=defaults
             )
-            if old is not None and any(_differs(getattr(old, k), v) for k, v in defaults.items()):
+            changed = old is not None and any(
+                _differs(getattr(old, k), v) for k, v in defaults.items() if k != "extent"
+            )
+            if changed:
                 layer.zonal_stats.all().delete()  # cached AOI statistics are stale
             kept.add(layer.pk)
         removed, _ = Layer.objects.exclude(pk__in=kept).delete()

@@ -228,6 +228,7 @@ def test_pilot_forest_area_from_reference_sample(api: APIClient) -> None:
     aoi.is_pilot = True
     aoi.save(update_fields=["is_pilot"])
     _m01_model(AREA)
+    _forest_layer(None)
     m01 = next(
         m
         for m in api.get(f"/api/v1/aoi/{aoi.pk}/summary").json()["modules"]
@@ -243,13 +244,63 @@ def test_pilot_forest_area_from_reference_sample(api: APIClient) -> None:
     assert MetricSerializer(data=metric).is_valid()
 
 
-def test_forest_area_only_for_pilot(api: APIClient) -> None:
+def _forest_layer(extent_wkt: str | None) -> object:
+    from django.contrib.gis.geos import GEOSGeometry, MultiPolygon
+
+    from apps.layers.models import Layer
+
+    extent = None
+    if extent_wkt:
+        poly = GEOSGeometry(extent_wkt, srid=4326)
+        extent = MultiPolygon(poly, srid=4326)
+    return Layer.objects.create(
+        module="m01",
+        slug="forest-mask",
+        title_mn="x",
+        year=2025,
+        date_end="2025-10-10",
+        cog_path="/data/cog/m01/forest_2025.tif",
+        dataset_version="v",
+        source_attribution="x",
+        license="x",
+        palette="forest",
+        extent=extent,
+    )
+
+
+def test_aoi_outside_the_pilot_layers_is_not_covered(api: APIClient) -> None:
+    # The AOI square is at 110 E, 48 N; the layer extent lies 5 degrees east of it.
     aoi_id = _new_aoi(api)
-    _m01_model(AREA)
+    _m01_model({**AREA, "confusion": [[303, 42], [35, 279]], "cell_ha": 0.09})
+    _forest_layer("POLYGON((115 47, 116 47, 116 48, 115 48, 115 47))")
     m01 = next(
         m
         for m in api.get(f"/api/v1/aoi/{aoi_id}/summary").json()["modules"]
         if m["module"] == "m01"
     )
     assert m01["metrics"] == []
-    assert m01["status"] == "ready"  # the model brief still shows
+    assert m01["status"] == "outside"
+
+
+def test_sub_area_forest_uses_the_synthetic_estimate(
+    api: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.analysis import summary
+
+    aoi_id = _new_aoi(api)
+    _m01_model({**AREA, "confusion": [[303, 42], [35, 279]], "cell_ha": 0.09})
+    _forest_layer("POLYGON((100 40, 120 40, 120 55, 100 55, 100 40))")  # covers the AOI
+    hist = {"histogram": [[600_000, 400_000], [0, 1]], "count": 1_000_000}
+    monkeypatch.setattr(summary, "cached_stats", lambda *a, **k: hist)
+    m01 = next(
+        m
+        for m in api.get(f"/api/v1/aoi/{aoi_id}/summary").json()["modules"]
+        if m["module"] == "m01"
+    )
+    metric = m01["metrics"][0]
+    # 54,000 ha mapped non-forest x 42/345 + 36,000 ha mapped forest x 279/314
+    expected = 54_000 * 42 / 345 + 36_000 * 279 / 314
+    assert metric["value"] == round(expected)
+    assert metric["confidence"] == "low"
+    assert metric["ci95"][0] < metric["value"] < metric["ci95"][1]
+    assert MetricSerializer(data=metric).is_valid()

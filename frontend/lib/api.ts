@@ -13,12 +13,18 @@ export const MetricSchema = z.object({
   value: z.number(),
   unit: z.string(),
   ci95: z.tuple([z.number(), z.number()]).nullable(),
+  /** A non-CI interval, e.g. a 90 % interval of an area mean (module 06). */
+  interval: z
+    .object({ level: z.number(), bounds: z.tuple([z.number(), z.number()]), kind: z.string() })
+    .nullish(),
   confidence: z.enum(["high", "medium", "low"]),
   as_of: z.string(),
   method: z.string(),
   sources: z.array(z.string()).min(1),
   explanation_mn: z.string().optional(),
   explanation_en: z.string().optional(),
+  /** Share of the AOI covered by the layer, present when below 0.99. */
+  coverage: z.number().optional(),
 });
 export type Metric = z.infer<typeof MetricSchema>;
 
@@ -100,7 +106,7 @@ export const ModuleSummarySchema = z.object({
   slug: z.string(),
   mvp: z.boolean(),
   phase: z.number(),
-  status: z.enum(["not_computed", "planned", "ready", "running", "failed"]),
+  status: z.enum(["not_computed", "planned", "ready", "running", "failed", "outside"]),
   computed_at: z.string().nullable(),
   metrics: z.array(MetricSchema),
   layers: z.array(z.string()),

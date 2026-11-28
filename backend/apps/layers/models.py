@@ -24,6 +24,10 @@ class Layer(models.Model):
     license = models.CharField(max_length=200)
     palette = models.CharField(max_length=64)
     legend_json = models.JSONField(default=dict, blank=True)
+    # Where the COG holds data: "pilot", "national" or "m03_region" (manifest ``extent``),
+    # resolved to a geometry on load; the summary reports values only for covered AOIs.
+    extent_name = models.CharField(max_length=32, default="pilot")
+    extent = models.MultiPolygonField(srid=4326, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
