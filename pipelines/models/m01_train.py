@@ -213,6 +213,42 @@ def main() -> None:
     print(json.dumps(metrics, indent=2))
 
 
+CONFIDENCE_MN = {"high": "Өндөр", "medium": "Дунд", "low": "Бага"}
+
+
+def reference_section(year: int) -> list[str]:
+    """Model-card lines for the interpreted reference sample (``m01_accuracy.py`` output)."""
+    path = reference_dir() / "m01" / f"reference_{year}" / "accuracy.json"
+    if not path.exists():
+        return ["- Лавлах түүвэр тэмдэглэгдээгүй байна; итгэлийн түвшин «Бага».", ""]
+    acc = json.loads(path.read_text(encoding="utf-8"))
+    if not acc.get("complete"):
+        counts = acc.get("status_counts", {})
+        return [f"- Тэмдэглэлт дуусаагүй: {counts}; итгэлийн түвшин «Бага».", ""]
+    inter = acc.get("interpreters", {})
+    lo, hi = acc["oa_ci95"]
+    a_lo, a_hi = acc["forest_area_ci95_ha"]
+    lines = [
+        f"- {acc['n_used']} цэг (давхарласан санамсаргүй түүвэр, §7.8),"
+        f" тэмдэглэх боломжгүй {acc['status_counts'].get('unusable', 0)}; эмхэтгэсэн"
+        f" {acc.get('compiled_at', '—')}.",
+        f"- OA {acc['oa']:.3f} (95% CI {lo:.3f}–{hi:.3f}); ой: UA {acc['users'][1]:.3f},"
+        f" PA {acc['producers'][1]:.3f}, F1 {acc['f1_forest']:.3f}.",
+        f"- Ойн талбай {acc['forest_area_ha']:,.0f} га (95% CI {a_lo:,.0f}–{a_hi:,.0f}),"
+        f" зураглагдсан нийт {acc['total_mapped_ha']:,.0f} га.",
+        f"- Алдааны матриц (мөр = зураг, багана = лавлах; 0 ой бус, 1 ой):"
+        f" {acc['confusion_rows_map_cols_reference']}.",
+        f"- Итгэлийн түвшин: {CONFIDENCE_MN.get(acc['confidence'], acc['confidence'])}.",
+    ]
+    if inter.get("n_interpreters") == 1:
+        lines += [
+            "- **§8-аас зөрүү:** лавлах цэгийг нэг хүн тэмдэглэсэн (хоёр дахь хүн байхгүй,",
+            "  2026-11-27-ны шийдвэр). Тэмдэглэгч хоорондын тохирлыг тооцох боломжгүй тул",
+            "  итгэлийн түвшинг «Дунд»-аас дээш гаргахгүй.",
+        ]
+    return [*lines, ""]
+
+
 def write_model_card(report: dict[str, Any]) -> Path:
     """docs/model_cards/m01.md from the template sections (§9.4)."""
     m = report["metrics_vs_silver_labels"]
@@ -241,13 +277,15 @@ def write_model_card(report: dict[str, Any]) -> Path:
         f"- UA ой {m['user_accuracy']['1']:.3f}, PA ой {m['producer_accuracy']['1']:.3f}",
         f"- Магадлал 0.4–0.6 (итгэл бага) хувь: {m['low_confidence_share']:.3f}",
         "",
+        "## Хэмжуур (лавлах түүвэр, талбайгаар жинлэсэн — Olofsson 2014)",
+        *reference_section(int(report["feature_year"])),
         "## Хязгаарлалт",
         "- Мөнгөн шошго нь гурван бүтээгдэхүүн санал нийлсэн «итгэлтэй» пикселүүд —",
         "  ойн зах, сийрэг шинэс, залуу ой дутуу төлөөлөгдөнө; дээрх хэмжуур бодит газрын",
         "  зургийн нарийвчлалаас",
         "  өндөр гарах магадлалтай.",
-        "- §8-ын OA ≥ 90% шалгуурыг зөвхөн 2 хүний тэмдэглэсэн лавлах түүврээр баталгаажуулна.",
-        "  Тэр хүртэл UI-д итгэлийн түвшин «Бага».",
+        "- §8-ын OA ≥ 90% шалгуурыг зөвхөн лавлах түүврээр баталгаажуулна; UI-ийн итгэлийн",
+        "  түвшин лавлах түүврийн OA-аас автоматаар тогтоно.",
         "",
         "## Хэрэглэж болохгүй нөхцөл",
         "- Албан ёсны ойн сангийн бүртгэл, хууль эрх зүйн шийдвэрт шууд ашиглахгүй.",

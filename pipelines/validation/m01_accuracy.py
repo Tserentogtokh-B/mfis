@@ -11,6 +11,10 @@ Only when every usable sample has an agreed or resolved label are OA / UA / PA a
 area-adjusted forest area with 95 % CI computed (Olofsson et al. 2014). Otherwise the report
 says how many samples are pending; no numbers are produced from partial labels.
 
+Single-interpreter mode (``m01_mapping.reference.interpreters: 1``): interpreter A's answers
+are the reference (no agreement statistic exists), the report states the deviation from §8
+and the confidence badge is capped at ``single_interpreter_max_confidence``.
+
 Usage::
 
     python -m pipelines.validation.m01_accuracy
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +82,14 @@ def confidence_level(oa: float | None, target: float, margin: float) -> str:
     if oa >= target - margin:
         return "medium"
     return "low"
+
+
+LEVELS = ("low", "medium", "high")
+
+
+def cap_confidence(level: str, cap: str) -> str:
+    """The lower of ``level`` and ``cap`` on the low < medium < high scale."""
+    return LEVELS[min(LEVELS.index(level), LEVELS.index(cap))]
 
 
 def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, Any]:
@@ -143,14 +156,27 @@ def main() -> None:
     key = pd.read_csv(root / "key.csv")
     consensus_path = root / "consensus.csv"
     consensus = _labels(consensus_path) if consensus_path.exists() else None
-    labels = compile_labels(
-        key, _labels(root / "interpreter_a.csv"), _labels(root / "interpreter_b.csv"), consensus
-    )
+    rcfg = load_config()["m01_mapping"]["reference"]
+    single = int(rcfg.get("interpreters", 2)) == 1
+    a = _labels(root / "interpreter_a.csv")
+    b = a if single else _labels(root / "interpreter_b.csv")
+    labels = compile_labels(key, a, b, consensus)
     labels.to_csv(root / "compiled_labels.csv", index=False)
     disagreements = labels[labels["status"] == "disagree"]
     if len(disagreements):
         disagreements.to_csv(root / "to_discuss.csv", index=False)
     report = accuracy_report(labels, design)
+    if single:
+        report["interpreters"] = {
+            "n_interpreters": 1,
+            "n_labelled": int(a.isin(VALID_LABELS | {UNUSABLE}).sum()),
+            "agreement": None,
+            "kappa_reference_only": None,
+            "deviation": "single interpreter; §8 asks for two independent interpreters",
+        }
+        cap = str(rcfg.get("single_interpreter_max_confidence", "medium"))
+        report["confidence"] = cap_confidence(str(report["confidence"]), cap)
+    report["compiled_at"] = datetime.now(UTC).date().isoformat()
     (root / "accuracy.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
 

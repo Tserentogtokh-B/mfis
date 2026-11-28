@@ -92,6 +92,11 @@ m01_mapping:                    # §7.2 forest / non-forest baseline
     target_se_oa: 0.01           # standard error of overall accuracy
     min_per_class: 100           # Olofsson et al. 2014: 50-100 for small classes
     exclude_training_radius_px: 2   # keep reference pixels apart from training points (§8)
+    # §8 asks for two independent interpreters. No second person is available (user decision
+    # 2026-11-27), so interpreter A's answers are the reference; the deviation is reported and
+    # the confidence badge is capped at "medium".
+    interpreters: 1
+    single_interpreter_max_confidence: medium
 
 m02_change:                     # §7.3
   landtrendr:

@@ -100,6 +100,48 @@ def model_brief(module: str) -> dict[str, Any] | None:
     }
 
 
+def forest_area_metric(aoi: Aoi) -> dict[str, Any] | None:
+    """Area-adjusted forest area of the pilot AOI (module 01; Olofsson et al. 2014, §7.8).
+
+    The estimate holds for the mapped area the reference sample was drawn from, so it is
+    shown only for the pilot AOI; any other AOI would need its own reference sample.
+    """
+    if not aoi.is_pilot:
+        return None
+    brief = model_brief("m01")
+    area = (brief or {}).get("forest_area")
+    if brief is None or not area:
+        return None
+    share = float(area["value"]) / float(area["total_mapped_ha"])
+    oa, n = float(area["oa"]), int(area["n_used"])
+    single = area.get("n_interpreters") == 1
+    layer = Layer.objects.filter(slug="forest-mask").order_by("-year").first()
+    as_of = layer.date_end.isoformat() if layer and layer.date_end else area.get("as_of")
+    year = layer.year if layer and layer.year else ""
+    return {
+        "key": "forest_area",
+        "value": round(float(area["value"])),
+        "unit": "ha",
+        "ci95": [round(float(v)) for v in area["ci95"]],
+        "confidence": brief["confidence"],
+        "as_of": as_of,
+        "method": (
+            f"{brief['name']} {brief['version']} + area-adjusted (Olofsson 2014),"
+            f" {n} reference points"
+        ),
+        "sources": ["sentinel2_l2a", "copernicus_dem_glo30"],
+        "explanation_mn": (
+            f"{year} оны зураглалаар бүсийн {share:.0%} нь ой. Лавлах {n} цэгээр шалгасан"
+            f" нарийвчлал {oa:.1%}" + ("; цэгийг нэг хүн тэмдэглэсэн." if single else ".")
+        ),
+        "explanation_en": (
+            f"The {year} map puts {share:.0%} of the area under forest. Accuracy checked on {n}"
+            f" reference points: {oa:.1%}"
+            + ("; points labelled by one interpreter." if single else ".")
+        ),
+    }
+
+
 def forest_health_metric(aoi: Aoi) -> dict[str, Any] | str | None:
     """Mean summer NDVI anomaly z on forest in the AOI for the latest year (module 04, §7.5)."""
     layer = Layer.objects.filter(slug="health-z").order_by("-year").first()
@@ -175,6 +217,7 @@ def forest_biomass_metric(aoi: Aoi) -> dict[str, Any] | str | None:
 
 
 MEASURED: dict[str, Any] = {
+    "m01": forest_area_metric,
     "m03": forest_fire_metric,
     "m04": forest_health_metric,
     "m06": forest_biomass_metric,

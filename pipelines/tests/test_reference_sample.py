@@ -8,7 +8,12 @@ import pytest
 from pyproj import Transformer
 from rasterio.transform import Affine
 
-from pipelines.validation.m01_accuracy import accuracy_report, compile_labels, confidence_level
+from pipelines.validation.m01_accuracy import (
+    accuracy_report,
+    cap_confidence,
+    compile_labels,
+    confidence_level,
+)
 from pipelines.validation.reference_sample import draw, training_exclusion
 
 CRS = "EPSG:32649"
@@ -90,3 +95,17 @@ def test_confidence_levels() -> None:
     assert confidence_level(0.93, 0.9, 0.05) == "high"
     assert confidence_level(0.87, 0.9, 0.05) == "medium"
     assert confidence_level(0.80, 0.9, 0.05) == "low"
+
+
+def test_single_interpreter_caps_confidence() -> None:
+    assert cap_confidence("high", "medium") == "medium"
+    assert cap_confidence("medium", "medium") == "medium"
+    assert cap_confidence("low", "medium") == "low"
+
+
+def test_single_interpreter_labels_are_the_reference() -> None:
+    key = _key(4)
+    a = pd.Series(["1", "0", "x", "1"], index=key["sample_id"])
+    out = compile_labels(key, a, a, None).set_index("sample_id")
+    assert out["status"].tolist() == ["agreed", "agreed", "unusable", "agreed"]
+    assert out["label"].dropna().tolist() == ["1", "0", "1"]

@@ -57,6 +57,17 @@ def brief_m01(report: dict[str, Any]) -> dict[str, Any]:
     done = sum(
         v for k, v in accuracy.get("status_counts", {}).items() if k in {"agreed", "resolved"}
     )
+    area = None
+    if accuracy.get("complete"):
+        area = {
+            "value": accuracy["forest_area_ha"],
+            "ci95": accuracy["forest_area_ci95_ha"],
+            "total_mapped_ha": accuracy["total_mapped_ha"],
+            "oa": accuracy["oa"],
+            "n_used": accuracy["n_used"],
+            "n_interpreters": accuracy.get("interpreters", {}).get("n_interpreters", 2),
+            "as_of": accuracy.get("compiled_at"),
+        }
     return {
         "confidence": accuracy.get("confidence", "low"),
         "meets_target": (accuracy["oa"] >= float(cfg["target_oa"]))
@@ -68,6 +79,7 @@ def brief_m01(report: dict[str, Any]) -> dict[str, Any]:
             "planned": int(sum(design.get("allocation", []))),
             "labelled": int(done),
         },
+        "forest_area": area,
         "map_published": True,
     }
 

@@ -335,7 +335,8 @@
   "metricKeys": {
     "forest_fire_detections": "Active fires detected in forest (VIIRS, all years)",
     "forest_ndvi_z": "Summer forest NDVI anomaly (latest year)",
-    "forest_agb": "Mean forest above-ground biomass"
+    "forest_agb": "Mean forest above-ground biomass",
+    "forest_area": "Forest area (adjusted with the reference sample)"
   },
   "reference": {
     "title": "Reference sample labelling — forest / non-forest",

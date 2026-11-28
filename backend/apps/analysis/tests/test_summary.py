@@ -186,3 +186,70 @@ def test_cached_stats_queues_once(monkeypatch: pytest.MonkeyPatch, api: APIClien
     assert calls == [(aoi.pk, layer.pk, 1, False)]
     zonal.store(aoi, layer, "b1", {"count": 4, "mean": 539.0})
     assert zonal.cached_stats(aoi, layer, 1) == {"count": 4, "mean": 539.0}
+
+
+def _m01_model(forest_area: dict[str, object] | None) -> None:
+    from apps.analysis.models import ModelRegistry
+
+    ModelRegistry.objects.create(
+        module="m01",
+        name="m01_rf_forest",
+        version="v1",
+        trained_at="2026-11-27T00:00:00Z",
+        metrics_json={
+            "brief": {
+                "confidence": "medium",
+                "meets_target": False,
+                "validation": [{"key": "oa_reference", "value": 0.88, "ci95": [0.86, 0.91]}],
+                "forest_area": forest_area,
+                "map_published": True,
+            }
+        },
+        artifact_path="x",
+        card_md="# card",
+    )
+
+
+AREA = {
+    "value": 604247.4,
+    "ci95": [573727.9, 634766.8],
+    "total_mapped_ha": 1242518.8,
+    "oa": 0.8831,
+    "n_used": 659,
+    "n_interpreters": 1,
+    "as_of": "2026-11-28",
+}
+
+
+def test_pilot_forest_area_from_reference_sample(api: APIClient) -> None:
+    from apps.aoi.models import Aoi
+
+    aoi = Aoi.objects.get(pk=_new_aoi(api))
+    aoi.is_pilot = True
+    aoi.save(update_fields=["is_pilot"])
+    _m01_model(AREA)
+    m01 = next(
+        m
+        for m in api.get(f"/api/v1/aoi/{aoi.pk}/summary").json()["modules"]
+        if m["module"] == "m01"
+    )
+    metric = m01["metrics"][0]
+    assert metric["key"] == "forest_area"
+    assert metric["value"] == 604247
+    assert metric["ci95"] == [573728, 634767]
+    assert metric["confidence"] == "medium"
+    assert "49%" in metric["explanation_mn"]
+    assert "нэг хүн" in metric["explanation_mn"]
+    assert MetricSerializer(data=metric).is_valid()
+
+
+def test_forest_area_only_for_pilot(api: APIClient) -> None:
+    aoi_id = _new_aoi(api)
+    _m01_model(AREA)
+    m01 = next(
+        m
+        for m in api.get(f"/api/v1/aoi/{aoi_id}/summary").json()["modules"]
+        if m["module"] == "m01"
+    )
+    assert m01["metrics"] == []
+    assert m01["status"] == "ready"  # the model brief still shows
