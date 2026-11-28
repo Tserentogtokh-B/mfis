@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<title>{{ tx.title }} — {{ aoi_name }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 20mm 16mm;
+    @bottom-left { content: "{{ tx.disclaimer|escapejs }}"; font-size: 7pt; color: #71717a; width: 80%; }
+    @bottom-right { content: "{{ tx.page }} " counter(page) " / " counter(pages); font-size: 8pt; color: #71717a; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans", sans-serif; font-size: 9.5pt; color: #18181b; line-height: 1.45; }
+  .band { background: linear-gradient(110deg, #0b1428, #23344f); color: #f0fdf4; border-radius: 14px; padding: 14px 18px; margin-bottom: 14px; }
+  .band h1 { margin: 0; font-size: 18pt; letter-spacing: 0.2px; }
+  .band .sub { color: #86efac; font-size: 9pt; margin-top: 2px; }
+  .band .aoi { margin-top: 8px; font-size: 12pt; font-weight: 600; }
+  h2 { font-size: 12.5pt; color: #166534; border-bottom: 1.5px solid #dcfce7; padding-bottom: 3px; margin: 16px 0 8px; }
+  .headline li { margin: 2px 0; }
+  .map { border: 1px solid #e4e4e7; border-radius: 10px; overflow: hidden; margin: 8px 0 4px; }
+  .map svg { display: block; width: 100%; height: auto; background: #f4f4f5; }
+  .caption { font-size: 7.5pt; color: #71717a; }
+  .card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 9px 12px; margin: 0 0 8px; page-break-inside: avoid; }
+  .card .kicker { font-size: 7.5pt; color: #71717a; font-weight: 600; }
+  .card .kicker b { background: #f4f4f5; color: #18181b; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
+  .card h3 { margin: 2px 0 6px; font-size: 10.5pt; }
+  .metric { margin: 6px 0; padding-top: 6px; border-top: 1px dashed #e4e4e7; }
+  .metric:first-of-type { border-top: 0; padding-top: 0; }
+  .value { font-size: 15pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ci { color: #52525b; font-size: 8pt; margin-left: 6px; }
+  .badge { display: inline-block; font-size: 7.5pt; border-radius: 999px; padding: 1px 7px; margin-right: 6px; }
+  .badge.high { background: #dcfce7; color: #166534; }
+  .badge.medium { background: #fef3c7; color: #92400e; }
+  .badge.low { background: repeating-linear-gradient(-45deg, #fff 0 4px, #e4e4e7 4px 5px); color: #18181b; border: 1px solid #d4d4d8; }
+  .meta { font-size: 7.5pt; color: #71717a; margin-top: 3px; }
+  .empty { color: #71717a; font-style: italic; }
+  .validation { font-size: 7.5pt; color: #52525b; margin: 4px 0 0; padding-left: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 6px; border-bottom: 1px solid #e4e4e7; }
+  th { color: #52525b; font-weight: 600; background: #fafafa; }
+  .sources li { margin: 2px 0; font-size: 7.8pt; }
+  .foot { margin-top: 12px; font-size: 7.5pt; color: #71717a; }
+  .disclaimer { margin-top: 10px; padding: 8px 10px; border-left: 3px solid #b45309; background: #fffbeb; font-size: 8pt; }
+</style>
+</head>
+<body>
+  <div class="band">
+    <h1>{{ tx.title }}</h1>
+    <div class="sub">{{ tx.subtitle }}</div>
+    <div class="aoi">{{ aoi_name }} · {{ tx.area }}: {{ area }}</div>
+  </div>
+
+  <h2>{{ tx.summary }}</h2>
+  <ul class="headline">
+    {% for line in headline %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {% if map %}
+  <div class="map">
+    <svg viewBox="0 0 {{ map.width }} {{ map.height }}" xmlns="http://www.w3.org/2000/svg">
+      {% if map.png %}<image href="data:image/png;base64,{{ map.png }}" x="0" y="0" width="{{ map.width }}" height="{{ map.height }}"/>{% endif %}
+      <path d="{{ map.path }}" fill="#166534" fill-opacity="0.06" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+      <path d="{{ map.path }}" fill="none" stroke="#166534" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="caption">{{ tx.map_caption }}</div>
+  {% endif %}
+
+  <h2>{{ tx.results }}</h2>
+  {% for m in modules %}
+  <div class="card">
+    <div class="kicker"><b>{{ m.id }}</b>{{ m.name }}</div>
+    <h3>{{ m.question }}</h3>
+    {% for x in m.metrics %}
+    <div class="metric">
+      <span class="value">{{ x.value }}</span>
+      {% if x.ci %}<span class="ci">{{ tx.ci }}: {{ x.ci }}</span>{% endif %}
+      {% if x.interval %}<span class="ci">{{ x.interval }}</span>{% endif %}
+      <div>{{ x.explanation }}</div>
+      <div class="meta">
+        <span class="badge {{ x.confidence_key }}">{{ tx.confidence }}: {{ x.confidence }}</span>
+        {{ tx.as_of }}: {{ x.as_of }} · {{ tx.data }}: {{ x.sources }}
+      </div>
+      <div class="meta">{{ tx.method }}: {{ x.method }}</div>
+    </div>
+    {% empty %}
+    <p class="empty">{{ m.empty }}</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <h2>{{ tx.recommendations }}</h2>
+  <table>
+    <thead><tr><th style="width: 45%">{{ tx.rule }}</th><th>{{ tx.advice }}</th></tr></thead>
+    <tbody>
+      {% for r in recommendations %}
+      <tr><td>{{ r.condition }}</td><td>{{ r.advice }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>{{ tx.methods }}</h2>
+  <p>{{ tx.methods_note }}</p>
+  {% for m in modules %}{% if m.model %}
+  <div class="card">
+    <div class="kicker"><b>{{ m.id }}</b>{{ m.name }}</div>
+    <div>{{ m.model }}</div>
+    <ul class="validation">{% for v in m.validation %}<li>{{ v }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}{% endfor %}
+
+  <h2>{{ tx.sources }}</h2>
+  <ul class="sources">
+    {% for s in sources %}{% if s.attribution %}<li><b>{{ s.title }}</b> — {{ s.attribution }} ({{ s.license }})</li>{% endif %}{% endfor %}
+  </ul>
+
+  <div class="disclaimer">{{ tx.disclaimer }}</div>
+  <div class="foot">{{ tx.generated }}: {{ generated }} · {{ tx.version }}: {{ version }}</div>
+</body>
+</html>

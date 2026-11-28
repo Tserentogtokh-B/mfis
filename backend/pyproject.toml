@@ -42,7 +42,7 @@ plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["rest_framework_gis.*", "django_filters.*", "drf_spectacular.*", "celery.*", "corsheaders.*"]
+module = ["rest_framework_gis.*", "django_filters.*", "drf_spectacular.*", "celery.*", "corsheaders.*", "weasyprint.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

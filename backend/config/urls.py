@@ -10,6 +10,7 @@ from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView
 from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
 from apps.fires.views import FireListView, FireLiveView, FireStatusView, FireSummaryView
 from apps.layers.views import LayerListView
+from apps.reports.views import AoiReportView, JobView, ReportPdfView
 
 api_v1 = [
     path("health", HealthView.as_view(), name="health"),
@@ -21,6 +22,9 @@ api_v1 = [
     path("aoi", AoiListCreateView.as_view(), name="aoi-list"),
     path("aoi/<int:pk>", AoiDetailView.as_view(), name="aoi-detail"),
     path("aoi/<int:pk>/summary", AoiSummaryView.as_view(), name="aoi-summary"),
+    path("aoi/<int:pk>/report", AoiReportView.as_view(), name="aoi-report"),
+    path("jobs/<int:pk>", JobView.as_view(), name="job"),
+    path("reports/<int:pk>/pdf", ReportPdfView.as_view(), name="report-pdf"),
     path("layers", LayerListView.as_view(), name="layers"),
     path("fires", FireListView.as_view(), name="fires"),
     path("fires/summary", FireSummaryView.as_view(), name="fires-summary"),

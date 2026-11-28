@@ -152,6 +152,8 @@ def recent_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
     return {
         "key": "recent_fire_detections",
         "value": float(n),
+        "forest": int(agg["forest"]),
+        "day": int(agg["day"]),
         "unit": "count",
         "ci95": None,
         "confidence": "medium",
@@ -167,6 +169,20 @@ def recent_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
             f" {agg['day']} in the last 24 h.{last_en}"
         ),
     }
+
+
+# Layer that shows where a module's model was applied (its map); the model brief is shown
+# only for AOIs that this layer covers.
+MODEL_LAYER = {"m01": "forest-mask", "m04": "health-z", "m06": "biomass"}
+
+
+def model_covers(aoi: Aoi, module: str) -> bool:
+    """True when the module's model map covers the AOI (or the module has no such map)."""
+    slug = MODEL_LAYER.get(module)
+    if slug is None:
+        return True
+    layer = Layer.objects.filter(slug=slug).order_by("-year").first()
+    return layer is None or coverage(aoi, layer) >= MIN_COVERAGE
 
 
 def model_brief(module: str) -> dict[str, Any] | None:
@@ -274,6 +290,8 @@ def forest_health_metric(aoi: Aoi) -> dict[str, Any] | str | None:
     baseline = "–".join(str(y) for y in layer.legend_json.get("baseline_years", []))
     metric = {
         "key": "forest_ndvi_z",
+        "stressed_share": round(stressed, 4),
+        "severe_share": round(shares.get(3, 0.0), 4),
         "value": round(float(z_band["mean"]) / 100.0, 2),
         "unit": "z",
         "ci95": None,
@@ -392,6 +410,8 @@ def build_summary(aoi: Aoi) -> dict[str, Any]:
     for info in MODULES:
         run = latest.get(info.id.value)
         model = model_brief(info.id.value)
+        if model is not None and not model_covers(aoi, info.id.value):
+            model = None  # a pilot model's validation says nothing about this area
         pending = False
         outside = False
         if run is not None and run.result_json:

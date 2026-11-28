@@ -256,6 +256,13 @@ def reference_section(year: int) -> list[str]:
             f" түүврээр (Stehman 2014): OA {han['oa']:.3f}, ой UA {han['users_forest']:.3f},"
             f" PA {han['producers_forest']:.3f} — сийрэг шинэсэн ойн ихэнхийг алддаг.",
         ]
+    wc = acc.get("worldcover_accuracy")
+    if wc:
+        lines += [
+            f"- Харьцуулалт — ESA WorldCover 2021 «мод», ижил түүврээр: OA {wc['oa']:.3f},"
+            f" ой UA {wc['users_forest']:.3f}, PA {wc['producers_forest']:.3f} — улсын хэмжээний"
+            " давхаргад ашигласан (methods 3d).",
+        ]
     if inter.get("n_interpreters") == 1:
         lines += [
             "- **§8-аас зөрүү:** лавлах цэгийг нэг хүн тэмдэглэсэн (хоёр дахь хүн байхгүй,",

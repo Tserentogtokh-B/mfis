@@ -280,6 +280,7 @@ def test_aoi_outside_the_pilot_layers_is_not_covered(api: APIClient) -> None:
     )
     assert m01["metrics"] == []
     assert m01["status"] == "outside"
+    assert m01["model"] is None  # the pilot model's validation is not shown here
 
 
 def test_sub_area_forest_uses_the_synthetic_estimate(
