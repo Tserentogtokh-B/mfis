@@ -121,9 +121,22 @@ docker compose run --rm pipelines python -m pipelines.layers.m04_health health
 docker compose run --rm pipelines python -m pipelines.layers.m04_health trend
 # 06 биомасс: GEDI L4A + S2 XGBoost, 30 м газрын зураг
 docker compose run --rm pipelines python -m pipelines.models.m06_agb
+# Улсын хэмжээ (GEE-гүй): WorldCover модны бүрхэвч + Hansen хорогдол, аймаг/сумын статистик
+docker compose run --rm pipelines python -m pipelines.layers.national
+# Улсын FIRMS архив (2012–), ой = WorldCover-ийн 375 м мөрийн ≥ 50%
+docker compose run --rm pipelines python -m pipelines.ingest.firms --region national
+# Улсын өдөр тутмын FWI (ERA5-Land, EFFIS/GWIS анги) ба туршилтын бүсийн өдрийн адгийн анги
+docker compose run --rm pipelines python -m pipelines.features.fwi_national
 # API-д бүртгэх
-docker compose exec backend sh -c "python manage.py load_layers && python manage.py load_models"
+docker compose exec backend sh -c "python manage.py load_layers && python manage.py load_models && python manage.py load_national_stats && python manage.py load_fires --replace"
 ```
+
+### Шууд шинэчлэл (scheduler)
+
+`docker compose up` нь `scheduler` үйлчилгээг (pipelines image) хамт асаана: 15 мин тутам NASA
+FIRMS VIIRS NRT (NOAA-20/21), өдөр бүр 06:00 UTC-ээс хойш FWI. `.env`-д `FIRMS_MAP_KEY`, GEE-ийн
+нэвтрэлт (`.secrets/earthengine`) хэрэгтэй; байхгүй бол төлөв `/api/v1/fires/status`-д «тасарсан»
+гэж харагдана. Worker-ийн beat 2 мин тутам шинэ илрэлийг ачаална.
 
 ### Туршилтын бүсийг дахин үүсгэх / солих
 
@@ -151,8 +164,8 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 | --- | --- |
 | 0. Суурь | ✔ Docker Compose 7 үйлчилгээ, AOI, самбар, CI |
 | 1. Өгөгдлийн урсгал | ✔ Hansen, GLO-30, S2 NDVI 2017–2025 (2017–2018 Landsat-аар нөхсөн), 10 м бодит өнгө, FIRMS, ERA5-Land FWI — [төлөвлөгөө](docs/plans/phase1.md) |
-| 2. Модуль 01–03 | 01 ✔ (лавлах түүвэр тэмдэглэгдэхийг хүлээж байна), 02 ✔, 03 ◐ AUC 0.68 < 0.80, «Бага» итгэлтэй — [төлөв](docs/plans/phase2.md) |
-| 3. Нэгтгэл | Лавлах түүвэр тэмдэглэх хуудас, шинэ дизайн (хөвөгч дээд цэс) |
+| 2. Модуль 01–03 | 01 ✔ OA 88.3% (85.9–90.8), нэг тэмдэглэгч; 02 ✔; 03 ◐ AUC 0.68 (0.62–0.74) < 0.80, «Бага» итгэлтэй — [төлөв](docs/plans/phase2.md) |
+| 3. Нэгтгэл | ✔ Бүх аймаг/сум (улсын давхарга), шууд гал, өдрийн FWI, полигон зурах, график, PDF тайлан (07), animation |
 | 5. Өргөтгөл (эрт эхэлсэн) | 04 ✔ эрүүл мэндийн аномали + чиг хандлага; 06 ✔ газар дээрх биомасс (GEDI); 05 — AHP жин хүлээгдэж байна |
 | 4. Баталгаажуулалт | — |
 

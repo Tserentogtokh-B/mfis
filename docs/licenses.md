@@ -54,6 +54,12 @@ GPL үйлчилгээг (PostGIS) зөвхөн тусдаа сервис бай
 
 ## Frontend
 
+Нэмэгдсэн (2026-11-28, бүгд §5.1-д бий): `echarts` 6.1 (Apache-2.0), `echarts-for-react` 3.1 (MIT),
+`terra-draw` 1.40 (MIT), `terra-draw-maplibre-gl-adapter` 1.5 (MIT), `@turf/area` 7.4 ба
+`@turf/bbox` 7.4 (MIT; `@turf/turf`-ийн модуль багцууд). Өгөгдөл: ESA WorldCover v200 tile
+(CC BY 4.0), JRC EFFIS/GWIS-ийн FWI ангийн босго (эшлэлтэй ашиглав).
+
+
 | Сан | Хувилбар | Лиценз |
 | --- | --- | --- |
 | next | 16.4.6 | MIT |
