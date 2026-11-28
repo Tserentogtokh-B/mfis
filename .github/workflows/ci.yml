@@ -85,8 +85,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+      # `--wait` can report a dependency as unhealthy on its first probe even inside
+      # start_period (run 46106915421: backend "unhealthy" 3 s after start, healthy 16 s later);
+      # one retry of the same command lets the healthchecks settle.
       - name: Start the full stack (one command)
-        run: docker compose up -d --build --wait
+        run: docker compose up -d --build --wait || docker compose up -d --wait
       - name: Stack status
         run: docker compose ps
       - name: Playwright
