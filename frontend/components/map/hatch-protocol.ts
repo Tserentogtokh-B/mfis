@@ -14,8 +14,9 @@ const WIDTH = 2;
 
 let registered = false;
 
+/** ``hatch://`` URL of a TiTiler tile template; ``{z}/{x}/{y}`` stay literal for MapLibre. */
 export function hatchUrl(url: string): string {
-  return `${PREFIX}${encodeURIComponent(url)}`;
+  return `${PREFIX}${encodeURIComponent(url).replace(/%7B([zxy])%7D/g, "{$1}")}`;
 }
 
 /** Keep pixels that lie on the stripe lattice; clear the rest (pure, unit-tested). */

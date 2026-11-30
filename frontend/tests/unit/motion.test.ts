@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { peakIndex } from "@/components/charts/metric-chart";
-import { hatchPixels } from "@/components/map/hatch-protocol";
+import { hatchPixels, hatchUrl } from "@/components/map/hatch-protocol";
 import { formatAgo, formatDateTime } from "@/lib/format";
 import { rangeColormap } from "@/lib/palettes";
 import { easeOut } from "@/lib/use-reduced-motion";
@@ -17,6 +17,18 @@ describe("hatching", () => {
     expect(alpha(1, 0)).toBe(220); // (x + y) % 7 = 1 < 2
     expect(alpha(3, 0)).toBe(0);
     expect(alpha(6, 1)).toBe(220); // 7 % 7 = 0
+  });
+
+  it("keeps the tile template placeholders literal so MapLibre can fill them", () => {
+    const template =
+      "http://t/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=file%3A%2F%2F%2Fa.tif&bidx=3";
+    const url = hatchUrl(template);
+    expect(url).toContain("{z}");
+    expect(url).toContain("{y}");
+    const filled = url.replace("{z}", "7").replace("{x}", "101").replace("{y}", "44");
+    expect(decodeURIComponent(filled.slice("hatch://".length))).toBe(
+      template.replace("{z}/{x}/{y}", "7/101/44"),
+    );
   });
 });
 
