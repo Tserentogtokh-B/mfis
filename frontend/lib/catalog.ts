@@ -40,6 +40,9 @@ export type LayerSlug =
   | "biomass"
   | "national-tree-cover"
   | "national-loss-year"
+  | "burn-year"
+  | "canopy-height"
+  | "biomass-cci"
   | "fwi-latest"
   | "fire-danger-daily"
   | "live-fires";
@@ -94,13 +97,14 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
         temporal: true,
       },
       { slug: "loss-year", legend: { kind: "ramp", colormap: COLORMAPS.lossYear }, temporal: true },
+      { slug: "burn-year", legend: { kind: "ramp", colormap: COLORMAPS.lossYear }, temporal: true },
       {
         slug: "burn-severity",
         legend: { kind: "classes", colors: DNBR_SEVERITY.map((c) => c.color) },
         temporal: true,
       },
     ],
-    datasets: ["landsat_c2_l2", "sentinel2_l2a", "hansen_gfc"],
+    datasets: ["landsat_c2_l2", "sentinel2_l2a", "hansen_gfc", "gabam"],
   },
   {
     id: "m03",
@@ -148,8 +152,18 @@ export const MODULE_CATALOG: readonly ModuleSpec[] = [
     id: "m06",
     layers: [
       { slug: "biomass", legend: { kind: "ramp", colormap: COLORMAPS.biomass }, temporal: false },
+      {
+        slug: "biomass-cci",
+        legend: { kind: "ramp", colormap: COLORMAPS.biomass },
+        temporal: false,
+      },
+      {
+        slug: "canopy-height",
+        legend: { kind: "ramp", colormap: COLORMAPS.biomass },
+        temporal: false,
+      },
     ],
-    datasets: ["gedi", "sentinel2_l2a", "soilgrids"],
+    datasets: ["gedi", "sentinel2_l2a", "soilgrids", "esa_cci_biomass", "canopy_height_eth"],
   },
   { id: "m07", layers: [], datasets: [] },
 ];

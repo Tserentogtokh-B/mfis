@@ -50,8 +50,8 @@ from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
 from pipelines.models import registry
-from pipelines.models.m01_gee import feature_image, feature_names, features_at, n_obs_min
-from pipelines.models.m01_predict import CHUNK_PX, FETCH_NODATA
+from pipelines.models.m01_gee import n_obs_min, s2_feature_image, s2_feature_names, s2_features_at
+from pipelines.models.m01_predict import FETCH_NODATA, chunk_px
 from pipelines.models.m01_train import block_ids, git_commit
 from pipelines.models.m03_features import aoi_grid
 
@@ -134,7 +134,7 @@ def sample_footprints(seed: int) -> pd.DataFrame:
         )
     )
     year = int(load_config()["m01_mapping"]["feature_year"])
-    feats = feature_names()
+    feats = s2_feature_names()
     parts = []
     n = int(pts.size().getInfo())
     log.info("GEDI footprints: %d", n)
@@ -151,7 +151,7 @@ def sample_footprints(seed: int) -> pd.DataFrame:
                 )
             )
             with_gedi = gedi.sampleRegions(collection=chunk, scale=25, tileScale=4, geometries=True)
-            with_x = features_at(with_gedi, region, year)
+            with_x = s2_features_at(with_gedi, region, year)
             got = ee.data.computeFeatures({"expression": with_x, "fileFormat": "PANDAS_DATAFRAME"})
             keep = ["lon", "lat", "agbd", "agbd_se", *feats]
             got[[c for c in keep if c in got.columns]].to_csv(path, index=False)
@@ -281,7 +281,7 @@ def predict_map(
     region = aoi_geometry()
     year = int(load_config()["m01_mapping"]["feature_year"])
     grid = aoi_grid()
-    image = feature_image(region, year).addBands(n_obs_min(region, year)).clip(region)
+    image = s2_feature_image(region, year).addBands(n_obs_min(region, year)).clip(region)
 
     def encode(arr: np.ndarray) -> np.ndarray:
         x = arr[:-1]
@@ -304,7 +304,7 @@ def predict_map(
         [*feats, "n_obs_min"],
         dtype="int16",
         nodata=FETCH_NODATA,
-        chunk_px=CHUNK_PX,
+        chunk_px=chunk_px(len(feats) + 1),
         workers=4,
         encode=encode,
         out_fill=I16_NODATA,
@@ -354,7 +354,7 @@ def main() -> None:
     seed = int(cfg["validation"]["random_seed"])
     params = dict(_cfg()["xgb"])
     lo, hi = (float(q) for q in _cfg()["interval"])
-    feats = feature_names()
+    feats = s2_feature_names()
     df = sample_footprints(seed)
     cv = cross_validate(df, feats, seed)
     log.info("block CV: %s", cv)

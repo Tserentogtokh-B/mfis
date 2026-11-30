@@ -69,7 +69,10 @@
       "national-loss-year": "Модны бүрхэвчийн хорогдлын он — улс (Hansen)",
       "fwi-latest": "Түймрийн аюулын анги (FWI) — улс",
       "fire-danger-daily": "Өдрийн түймрийн аюул (туршилтын бүс)",
-      "live-fires": "Шууд галын илрэл (сүүлийн 7 хоног)"
+      "live-fires": "Шууд галын илрэл (сүүлийн 7 хоног)",
+      "burn-year": "Шатсан он — улс (GABAM, 2001–2021)",
+      "canopy-height": "Модны өндөр — улс (ETH 2020)",
+      "biomass-cci": "Газар дээрх биомасс — улс (ESA CCI 2022)"
     },
     "on": "Асаах",
     "reference": "Hansen GFC-ийн лавлах давхарга (зөвхөн бүрэн устсан ой). Талбайг пиксел тоолж тайлагнахгүй.",
@@ -258,7 +261,11 @@
     "osm": "OpenStreetMap",
     "soilgrids": "SoilGrids 2.0",
     "gedi": "GEDI",
-    "geoboundaries_mng": "geoBoundaries"
+    "geoboundaries_mng": "geoBoundaries",
+    "esa_cci_biomass": "ESA CCI Biomass v6",
+    "canopy_height_eth": "ETH Canopy Height 2020",
+    "gabam": "GABAM (Landsat шатсан талбай)",
+    "satellite_embedding": "AlphaEarth Satellite Embedding"
   },
   "timeline": {
     "label": "Он",

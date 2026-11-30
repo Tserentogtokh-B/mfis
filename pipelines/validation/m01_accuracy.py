@@ -21,6 +21,11 @@ averaged over the mapped pixels (``pyproj`` ``get_factors``). Samples were not d
 ``exclude_training_radius_px`` of training points (about 1 % of the area); the estimates
 assume those pixels share their stratum's error rates.
 
+When the map is re-made after the sample was drawn (model v2, 2026-11-30), the strata stay
+those of the sampled map (``key.csv``), the area estimate is unchanged (it depends only on the
+strata and the reference labels), and OA / UA / PA of the *current* map are estimated with the
+stratified estimators of Stehman (2014), as for the other products below.
+
 The same sample also assesses the Hansen-based forest map (treecover2000 >= the module 03
 threshold, no loss through the map year) with the stratified estimators of Stehman (2014),
 since the strata are the module 01 classes, not Hansen's. Written to ``hansen_accuracy`` and
@@ -229,6 +234,67 @@ def accuracy_report(labels: pd.DataFrame, design: dict[str, Any]) -> dict[str, A
     return report
 
 
+def current_map_at(key: pd.DataFrame, year: int) -> np.ndarray:
+    """Class (1 forest / 0 non-forest) of the current module 01 map at each sample."""
+    import rasterio
+    from pyproj import Transformer
+
+    from pipelines.layers.cog import cog_dir
+
+    with rasterio.open(cog_dir() / "m01" / f"forest_{year}.tif") as src:
+        xs, ys = Transformer.from_crs("EPSG:4326", src.crs.to_wkt(), always_xy=True).transform(
+            key["lon"].to_numpy(), key["lat"].to_numpy()
+        )
+        values = np.array([v[0] for v in src.sample(list(zip(xs, ys, strict=True)))])
+    return values.astype(int)
+
+
+def stehman_classes(
+    key: pd.DataFrame, labels: pd.DataFrame, design: dict[str, Any], current: np.ndarray
+) -> dict[str, Any]:
+    """OA and per-class UA / PA of the current map with the sampled map's strata (Stehman)."""
+    final = labels[labels["status"].isin(["agreed", "resolved"])].merge(
+        key[["sample_id"]].assign(current=current), on="sample_id"
+    )
+    strata = final["map_class"].astype(int).to_numpy()
+    sizes = {h: float(n) for h, n in enumerate(design["mapped_pixels"])}
+    ref = final["label"].astype(int).to_numpy()
+    cur = final["current"].astype(int).to_numpy()
+    oa = stratified_mean((ref == cur).astype(float), strata, sizes)
+    users, producers, se_u, se_p = [], [], [], []
+    for k in (0, 1):
+        hit = ((ref == k) & (cur == k)).astype(float)
+        ua = stratified_ratio(hit, (cur == k).astype(float), strata, sizes)
+        pa = stratified_ratio(hit, (ref == k).astype(float), strata, sizes)
+        users.append(ua.mean)
+        producers.append(pa.mean)
+        se_u.append(ua.se)
+        se_p.append(pa.se)
+    n = np.zeros((2, 2), dtype=int)
+    for m, r in zip(cur, ref, strict=True):
+        n[m, r] += 1
+    # Rows of the current map's classes whose row shares are the *weighted* (Stehman) rates
+    # P(reference | map class) = UA, scaled to the samples in each class: the synthetic estimate
+    # of sub-areas (backend estimators.synthetic_area) reads f_i = n_i1 / n_i. from them.
+    totals = n.sum(axis=1)
+    rates = [[users[0], 1 - users[0]], [1 - users[1], users[1]]]
+    weighted = [[round(float(totals[i]) * rates[i][j], 3) for j in (0, 1)] for i in (0, 1)]
+    ua1, pa1 = users[1], producers[1]
+    return {
+        "oa": round(oa.mean, 4),
+        "oa_ci95": ci95(oa.mean, oa.se),
+        "users": [round(v, 4) for v in users],
+        "producers": [round(v, 4) for v in producers],
+        "users_ci95": [ci95(v, s) for v, s in zip(users, se_u, strict=True)],
+        "producers_ci95": [ci95(v, s) for v, s in zip(producers, se_p, strict=True)],
+        "f1_forest": round(2 * ua1 * pa1 / (ua1 + pa1), 4) if ua1 + pa1 else None,
+        "confusion_rows_map_cols_reference": weighted,
+        "sample_counts_rows_map_cols_reference": n.tolist(),
+        "map_changed_samples": int(np.sum(cur != final["map_class"].astype(int).to_numpy())),
+        "accuracy_estimator": "Stehman (2014); strata = sampled map (key.csv), map re-made",
+    }
+
+
 def hansen_at(key: pd.DataFrame, year: int) -> np.ndarray:
     """Hansen-based forest (1/0) at each reference sample, read on the module 01 grid."""
     import rasterio
@@ -288,6 +354,13 @@ def main() -> None:
     design["cell_ha_ellipsoid"] = areal_cell_ha(year)
     report = accuracy_report(labels, design)
     if report.get("complete"):
+        current = current_map_at(key, year)
+        if np.any(current != key["map_class"].astype(int).to_numpy()):
+            cfg = load_config()["m01_mapping"]
+            report.update(stehman_classes(key, labels, design, current))
+            report["confidence"] = confidence_level(
+                float(report["oa"]), float(cfg["target_oa"]), float(cfg["medium_confidence_margin"])
+            )
         report["hansen_accuracy"] = product_report(
             key,
             labels,

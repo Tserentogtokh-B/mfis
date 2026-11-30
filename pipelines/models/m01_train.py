@@ -39,12 +39,20 @@ from pipelines.common.config import REPO_ROOT, data_dir, load_config, reference_
 from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.models import registry
-from pipelines.models.m01_gee import feature_names, features_at, label_points
+from pipelines.models.m01_gee import (
+    embedding_at,
+    feature_names,
+    label_points,
+    s2_features_at,
+    sample_cached,
+    use_embedding,
+)
 
 log = logging.getLogger("m01_train")
 
 MODEL_NAME = "m01_rf_forest"
-MODEL_VERSION = "v1"
+# v1: 43 S2 / terrain features; v2: + AlphaEarth embedding (m01_mapping.model_version).
+MODEL_VERSION = str(load_config()["m01_mapping"].get("model_version", "v1"))
 
 
 def block_ids(lon: np.ndarray, lat: np.ndarray, crs: str, block_m: float) -> np.ndarray:
@@ -90,7 +98,7 @@ def download_samples(year: int, seed: int, batch: int = 500) -> pd.DataFrame:
                 ]
             )
             got = ee.data.computeFeatures(
-                {"expression": features_at(fc, region, year), "fileFormat": "PANDAS_DATAFRAME"}
+                {"expression": s2_features_at(fc, region, year), "fileFormat": "PANDAS_DATAFRAME"}
             )
             got = got.drop(columns=[c for c in ("geo",) if c in got.columns])
             got.to_csv(part_path, index=False)
@@ -98,6 +106,24 @@ def download_samples(year: int, seed: int, batch: int = 500) -> pd.DataFrame:
         parts.append(pd.read_csv(part_path))
     feats = pd.concat(parts, ignore_index=True)
     return feats.merge(pts.reset_index(names="pid")[["pid", "lon", "lat"]], on="pid")
+
+
+def training_frame(year: int, seed: int) -> pd.DataFrame:
+    """Silver-label points with the model's features (S2 cache + embedding cache if enabled)."""
+    df = download_samples(year, seed)
+    if not use_embedding():
+        return df
+    emb_year = int(load_config()["m01_mapping"]["embedding_year"])
+    df = df.assign(pid=df["pid"].astype(str))
+    emb = sample_cached(
+        df[["pid", "lon", "lat"]],
+        "pid",
+        reference_dir() / "m01" / f"samples_{year}_seed{seed}" / f"embedding_{emb_year}",
+        embedding_at,
+        aoi_geometry(),
+        emb_year,
+    )
+    return df.merge(emb, on="pid", how="left")
 
 
 def oof_predictions(
@@ -165,7 +191,7 @@ def main() -> None:
     mcfg = cfg["m01_mapping"]
     seed = int(cfg["validation"]["random_seed"])
     year = int(mcfg["feature_year"])
-    df = download_samples(year, seed)
+    df = training_frame(year, seed)
     feats = feature_names()
     df = df.dropna(subset=[*feats, "label"])
     x = df[feats].to_numpy(dtype=float)
@@ -195,6 +221,8 @@ def main() -> None:
         "git_commit": git_commit(),
         "random_seed": seed,
         "feature_year": year,
+        "embedding_year": int(mcfg["embedding_year"]) if use_embedding() else None,
+        "n_features": len(feats),
         "label": "silver labels (WorldCover 2021 + Dynamic World 2021 + Hansen v1.13 agreement)",
         "validation": f"GroupKFold(k={folds}) on {int(block_m / 1000)} km blocks; n_blocks="
         f"{len(set(groups))}",
@@ -233,6 +261,16 @@ def reference_section(year: int) -> list[str]:
         return [f"- Тэмдэглэлт дуусаагүй: {counts}; итгэлийн түвшин «Бага».", ""]
     inter = acc.get("interpreters", {})
     lo, hi = acc["oa_ci95"]
+    changed = int(acc.get("map_changed_samples", 0))
+    # A re-made map is scored with Stehman (2014) on the strata of the sampled map (methods 1b.8).
+    estimator = (
+        f"Stehman 2014; түүвэр авсан зургаас {changed} цэг дээр өөр"
+        if changed
+        else "Olofsson 2014 eq. 5–7"
+    )
+    counts = acc.get(
+        "sample_counts_rows_map_cols_reference", acc["confusion_rows_map_cols_reference"]
+    )
     a_lo, a_hi = acc["forest_area_ci95_ha"]
     lines = [
         f"- {acc['n_used']} цэг (давхарласан санамсаргүй түүвэр, §7.8),"
@@ -240,13 +278,12 @@ def reference_section(year: int) -> list[str]:
         f" {acc.get('compiled_at', '—')}.",
         f"- OA {acc['oa']:.3f} (95% CI {lo:.3f}–{hi:.3f}); ой: UA {acc['users'][1]:.3f}"
         f" ({_ci(acc, 'users_ci95')}), PA {acc['producers'][1]:.3f}"
-        f" ({_ci(acc, 'producers_ci95')}), F1 {acc['f1_forest']:.3f} (Olofsson 2014 eq. 5–7).",
+        f" ({_ci(acc, 'producers_ci95')}), F1 {acc['f1_forest']:.3f} ({estimator}).",
         f"- Ойн талбай {acc['forest_area_ha']:,.0f} га (95% CI {a_lo:,.0f}–{a_hi:,.0f}),"
         f" зураглагдсан нийт {acc['total_mapped_ha']:,.0f} га.",
         "- Талбай: UTM-ийн талбайн масштабаар засварласан нүдний талбай"
         f" {acc.get('cell_ha', 0.09):.6f} га (900 м² / k²).",
-        f"- Алдааны матриц (мөр = зураг, багана = лавлах; 0 ой бус, 1 ой):"
-        f" {acc['confusion_rows_map_cols_reference']}.",
+        f"- Алдааны матриц, түүврийн тоо (мөр = зураг, багана = лавлах; 0 ой бус, 1 ой): {counts}.",
         f"- Итгэлийн түвшин: {CONFIDENCE_MN.get(acc['confidence'], acc['confidence'])}.",
     ]
     han = acc.get("hansen_accuracy")
@@ -284,7 +321,13 @@ def write_model_card(report: dict[str, Any]) -> Path:
         "",
         "## Өгөгдөл",
         f"- Шинж чанар: {report['feature_year']} оны 3 улирлын Sentinel-2 композит",
-        "  (8 суваг + 5 индекс) + Copernicus DEM рельеф = 43 шинж.",
+        "  (8 суваг + 5 индекс) + Copernicus DEM рельеф = 43 шинж"
+        + (
+            f"; + AlphaEarth Satellite Embedding {report['embedding_year']} (64 суваг)"
+            f" = {report['n_features']} шинж."
+            if report.get("embedding_year")
+            else "."
+        ),
         f"- Шошго: {report['label']}; анги: {report['class_counts']}.",
         f"- Seed {report['random_seed']}, git {report['git_commit']},",
         f"  сургасан {report['trained_at']}.",
@@ -300,7 +343,7 @@ def write_model_card(report: dict[str, Any]) -> Path:
         f"- UA ой {m['user_accuracy']['1']:.3f}, PA ой {m['producer_accuracy']['1']:.3f}",
         f"- Магадлал 0.4–0.6 (итгэл бага) хувь: {m['low_confidence_share']:.3f}",
         "",
-        "## Хэмжуур (лавлах түүвэр, талбайгаар жинлэсэн — Olofsson 2014)",
+        "## Хэмжуур (лавлах түүвэр, давхаргаар жинлэсэн — Olofsson 2014 / Stehman 2014)",
         *reference_section(int(report["feature_year"])),
         "## Хязгаарлалт",
         "- Мөнгөн шошго нь гурван бүтээгдэхүүн санал нийлсэн «итгэлтэй» пикселүүд —",

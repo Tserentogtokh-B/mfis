@@ -212,6 +212,10 @@ export const LayerSchema = z.object({
       bidx: z.number().optional(),
       label_min: z.string().optional(),
       label_max: z.string().optional(),
+      /** Ramp drawn continuously (TiTiler colormap_name + rescale) even for integer ranges. */
+      continuous: z.boolean().optional(),
+      /** Value drawn transparent (TiTiler nodata), e.g. 0 = no trees. */
+      display_nodata: z.number().optional(),
       source: z.string().optional(),
       low_obs_share: z.number().optional(),
       low_confidence_bidx: z.number().optional(),

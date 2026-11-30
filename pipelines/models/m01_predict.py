@@ -1,7 +1,8 @@
 """Module 01 forest map: apply the block-CV Random Forest to the 30 m feature stack (§7.2).
 
-The 43 features (``m01_gee.feature_image``) plus ``n_obs_min`` are downloaded on the shared
-AOI grid in cached chunks; each chunk is classified as it arrives with the *same* scikit-learn
+The model's features (``m01_gee.feature_image``: 43 S2 / terrain bands, + 64 AlphaEarth
+embedding bands for model v2) plus ``n_obs_min`` are downloaded on the shared AOI grid in
+cached chunks; each chunk is classified as it arrives with the *same* scikit-learn
 model whose spatial block CV is reported in ``data/reference/m01/metrics.json``.
 
 Output COG ``m01/forest_<year>.tif`` (uint8, nodata 255):
@@ -34,20 +35,36 @@ import numpy as np
 from pipelines.aoi.pilot import load_pilot_aoi
 from pipelines.common.config import data_dir, load_config, load_datasets
 from pipelines.common.grid import Grid, chunk_windows, grid_for
-from pipelines.gee.download import _request, download
+from pipelines.gee.download import _request, download, download_stacked
 from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
 from pipelines.layers.s2_layers import aoi_mask
-from pipelines.models.m01_gee import feature_image, feature_names, n_obs_min
+from pipelines.models.m01_gee import (
+    EMBEDDING_BANDS,
+    embedding_image,
+    feature_image,
+    feature_names,
+    n_obs_min,
+    s2_feature_image,
+    s2_feature_names,
+    use_embedding,
+)
 from pipelines.models.m01_train import MODEL_NAME, MODEL_VERSION
 
 log = logging.getLogger("m01_predict")
 
 FETCH_NODATA = -9999.0
 U8_NODATA = 255
-CHUNK_PX = 384  # 44 float32 bands x 384^2 = 26 MB per request (limit 48 MB)
+REQUEST_BYTES = 30_000_000  # computePixels returns at most ~48 MB per request
+S2_CHUNK_PX = 384  # chunk size of the cached v1 S2 stack (44 float32 bands, 26 MB per request)
 BAND_NAMES = ["forest", "forest_probability_pct", "low_confidence"]
+
+
+def chunk_px(n_bands: int) -> int:
+    """Largest chunk side (multiple of 64) keeping one float32 request under REQUEST_BYTES."""
+    side = int((REQUEST_BYTES / (4 * n_bands)) ** 0.5)
+    return max(64, side - side % 64)
 
 
 def load_model() -> tuple[Any, list[str]]:
@@ -102,7 +119,7 @@ def map_stats(out: np.ndarray, inside: np.ndarray) -> dict[str, float]:
 
 def profile_one_chunk(image: ee.Image, grid: Grid, bands: list[str]) -> None:
     """Print Earth Engine's compute profile (EECU) for one central chunk (quota planning)."""
-    windows = list(chunk_windows(grid, CHUNK_PX))
+    windows = list(chunk_windows(grid, chunk_px(len(bands))))
     window = windows[len(windows) // 2]
     img = image.select(bands).unmask(FETCH_NODATA, sameFootprint=False).toFloat()
     with ee.profilePrinting(destination=sys.stdout):
@@ -138,18 +155,43 @@ def main() -> None:
     def encode(arr: np.ndarray) -> np.ndarray:
         return classify_chunk(arr, model, threshold=threshold, low_band=(lo, hi), min_obs=min_obs)
 
-    out = download(
-        image,
-        grid,
-        bands,
-        dtype="uint8",
-        nodata=FETCH_NODATA,
-        chunk_px=CHUNK_PX,
-        workers=4,
-        encode=encode,
-        out_fill=U8_NODATA,
-        out_bands=3,
-    )
+    if use_embedding():
+        # The S2 stack (+ n_obs) is read from the cache of the v1 map and only the embedding is
+        # fetched (§11). Chunks arrive as [43 S2, n_obs, 64 embedding]; the model wants
+        # [43 S2, 64 embedding] with n_obs last.
+        n_s2 = len(s2_feature_names())
+        s2_part = s2_feature_image(region, year).addBands(n_obs_min(region, year)).clip(region)
+        emb_year = int(mcfg["embedding_year"])
+        emb_part = embedding_image(region, emb_year).clip(region)
+
+        def encode_v2(arr: np.ndarray) -> np.ndarray:
+            order = [*range(n_s2), *range(n_s2 + 1, arr.shape[0]), n_s2]
+            return encode(arr[order])
+
+        out = download_stacked(
+            [(s2_part, [*s2_feature_names(), "n_obs_min"]), (emb_part, EMBEDDING_BANDS)],
+            grid,
+            dtype="uint8",
+            nodata=FETCH_NODATA,
+            encode=encode_v2,
+            out_bands=3,
+            out_fill=U8_NODATA,
+            chunk_px=S2_CHUNK_PX,
+            workers=6,
+        )
+    else:
+        out = download(
+            image,
+            grid,
+            bands,
+            dtype="uint8",
+            nodata=FETCH_NODATA,
+            chunk_px=chunk_px(len(bands)),
+            workers=4,
+            encode=encode,
+            out_fill=U8_NODATA,
+            out_bands=3,
+        )
     inside = aoi_mask(grid.transform, grid.height, grid.width, crs)
     out[:, ~inside] = U8_NODATA
     stats = map_stats(out, inside)
@@ -169,16 +211,19 @@ def main() -> None:
         [
             str(s2["attribution"]).replace("{year}", str(year)),
             str(datasets["copernicus_dem_glo30"]["attribution"]),
+            *([str(datasets["satellite_embedding"]["attribution"])] if use_embedding() else []),
         ]
     )
+    inputs = "S2 + AlphaEarth" if use_embedding() else "Random Forest"
     record = LayerRecord(
         module="m01",
         slug="forest-mask",
-        title_mn=f"Ойн маск, {year} (Random Forest, 30 м)",
-        title_en=f"Forest mask, {year} (Random Forest, 30 m)",
+        title_mn=f"Ойн маск, {year} (Random Forest, {inputs}, 30 м)",
+        title_en=f"Forest mask, {year} (Random Forest, {inputs}, 30 m)",
         unit="",
         cog_path=f"/data/cog/{rel}",
-        dataset_version=f"{MODEL_NAME} {MODEL_VERSION}; S2 L2A + Cloud Score+ V1; GLO30_2024_1",
+        dataset_version=f"{MODEL_NAME} {MODEL_VERSION}; S2 L2A + Cloud Score+ V1; GLO30_2024_1"
+        + ("; AlphaEarth Satellite Embedding V1" if use_embedding() else ""),
         source_attribution=attribution,
         license=str(s2["license"]),
         palette="forest",

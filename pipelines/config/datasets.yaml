@@ -18,7 +18,7 @@ datasets:
       Sentinel-2A operations end 2026-12-31; plan for 2B/2C (~5-day revisit). In Earth Engine the
       L2A collection is near-empty over the pilot before 2019 (checked 2026-11-26).
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   cloud_score_plus:
     title: Cloud Score+ for Sentinel-2 (harmonized)
@@ -29,7 +29,7 @@ datasets:
     license: CC BY 4.0
     attribution: "Cloud Score+ (Pasquarella et al., 2023), Google."
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   sentinel1_grd:
     title: Sentinel-1 SAR GRD
@@ -40,7 +40,7 @@ datasets:
     license: Copernicus Sentinel data terms
     attribution: "Contains modified Copernicus Sentinel data [{year}]."
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   landsat_c2_l2:
     title: Landsat 5/7/8/9 Collection 2 Level-2
@@ -57,7 +57,7 @@ datasets:
     attribution: "Landsat imagery courtesy of the U.S. Geological Survey."
     notes: Harmonize sensors (OLI vs TM/ETM+) before trend analysis.
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   hansen_gfc:
     title: Hansen Global Forest Change v1.13 (2000-2025)
@@ -71,7 +71,7 @@ datasets:
     attribution: "Hansen et al. (2013) Science 342: 850-853; UMD/Google/USGS/NASA."
     notes: Stand-replacement loss only. HTTP tiles verified reachable 2026-11-26.
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   wri_gdm_drivers:
     title: Drivers of forest loss (WRI/GDM v1.3)
@@ -81,7 +81,7 @@ datasets:
     modules: [m02]
     license: CC BY 4.0
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   esa_worldcover:
     title: ESA WorldCover 10 m (2020 v100, 2021 v200)
@@ -96,7 +96,7 @@ datasets:
     attribution: "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2020/2021) processed by ESA WorldCover consortium."
     notes: Overall accuracy ~77%; labels must be cleaned before training.
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   dynamic_world:
     title: Dynamic World V1
@@ -107,7 +107,68 @@ datasets:
     license: CC BY 4.0
     optional: true
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
+
+  satellite_embedding:
+    title: AlphaEarth Foundations Satellite Embedding V1 (annual)
+    provider: Google / Google DeepMind
+    gee_id: GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL
+    resolution_m: 10
+    temporal: "2017-2025"
+    modules: [m01]
+    license: CC BY 4.0
+    attribution: "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind."
+    notes: >-
+      64 unit-length embedding bands (A00-A63) per year from optical, radar and lidar inputs
+      (model v2.1, dataset version 1.1). Use all bands together. Over the pilot the images are
+      in EPSG:32649 at 10 m for 2017-2025 (checked 2026-11-29).
+    verified: true
+    verified_on: "2026-11-29"
+
+  canopy_height_eth:
+    title: ETH Global Sentinel-2 10 m Canopy Height (2020)
+    provider: ETH Zurich (Lang, Jetz, Schindler, Wegner)
+    gee_id: [users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1, users/nlang/ETH_GlobalCanopyHeightSD_2020_10m_v1]
+    resolution_m: 10
+    temporal: "2020"
+    modules: [m06, national]
+    license: CC BY 4.0
+    attribution: "Lang, N., Jetz, W., Schindler, K., Wegner, J. D. A high-resolution canopy height model of the Earth (arXiv:2204.08322; Nature Ecology & Evolution 2023)."
+    notes: >-
+      Trained on GEDI (2019-2020) with Sentinel-2, so a GEDI comparison is not independent.
+      License per the GEE community catalog page (read 2026-11-29).
+    verified: true
+    verified_on: "2026-11-29"
+
+  esa_cci_biomass:
+    title: ESA CCI Above-Ground Biomass v6.0 (2007, 2010, 2015-2022)
+    provider: ESA Biomass CCI (Santoro & Cartus)
+    gee_id: ESA/CCI/Above_Ground_Biomass/V6_0
+    version: v6.0
+    resolution_m: 100
+    modules: [m06, national]
+    license: ESA CCI open data ("made available to the public by ESA and the consortium"); cite
+    attribution: "Santoro, M.; Cartus, O. (2025): ESA Biomass Climate Change Initiative (Biomass_cci) v6.0. NERC EDS CEDA. doi:10.5285/95913ffb6467447ca72c4e9d8cf30501"
+    notes: >-
+      Bands agb and agb_sd (Mg/ha). Allometry uses GEDI and ICESat-2, so GEDI comparisons are
+      not independent. Terms read on the EE catalog page 2026-11-29.
+    verified: true
+    verified_on: "2026-11-29"
+
+  gabam:
+    title: GABAM 30 m Global Annual Burned Area Maps (1985-2021, gaps)
+    provider: AIRCAS (Long et al.)
+    gee_id: projects/sat-io/open-datasets/GABAM
+    resolution_m: 30
+    temporal: "1985-2021 (1986, 1988, 1990, 1991, 1993, 1994, 1997, 1999 missing)"
+    modules: [m02, m03, national]
+    license: CC0 1.0
+    attribution: "Long, T. et al. (2019) 30 m Resolution Global Annual Burned Area Mapping Based on Landsat Images and Google Earth Engine. Remote Sensing 11(5): 489. Data: doi:10.7910/DVN/3CTMKP."
+    notes: >-
+      Band b1 = 1 where burned in that year, masked elsewhere (checked over the pilot
+      2026-11-29). GEE community catalog (Samapriya Roy).
+    verified: true
+    verified_on: "2026-11-29"
 
   firms_viirs:
     title: NASA FIRMS active fire (VIIRS 375 m)
@@ -132,7 +193,7 @@ datasets:
     license: NASA open data
     notes: Terra/Aqua end 2026-2027 -> historical labels only.
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   era5_land:
     title: ERA5-Land reanalysis
@@ -145,7 +206,7 @@ datasets:
     attribution: "ERA5-Land: Copernicus Climate Change Service (C3S)."
     notes: FWI uses local noon (UTC+8 -> 04:00 UTC; western aimags UTC+7).
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   soilgrids:
     title: SoilGrids 2.0
@@ -173,7 +234,7 @@ datasets:
       DSM (surface model), not bare-earth. Replaces the deprecated COPERNICUS/DEM/GLO30
       (switched 2026-11-26; same bands DEM/EDM/FLM/HEM/WBM).
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   gedi:
     title: GEDI L2A / L4A / L4B
@@ -183,7 +244,7 @@ datasets:
     license: NASA open data
     notes: Coverage only up to 51.6 N.
     verified: true
-    verified_on: "2026-11-26"
+    verified_on: "2026-11-29"
 
   osm:
     title: OpenStreetMap (Geofabrik Mongolia extract)

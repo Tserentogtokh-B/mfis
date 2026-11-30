@@ -99,6 +99,13 @@ m01_mapping:                    # §7.2 forest / non-forest baseline
   prob_threshold: 0.5
   low_confidence_band: [0.4, 0.6]   # §9.4: class probability < 0.6
   map_scale_m: 30               # display/stat grid; 10 m when quota allows (EECU measured)
+  # Candidate inputs compared on the reference sample before adoption (plan 2026-11-30, #4):
+  # the AlphaEarth annual embedding of `embedding_year` alone and added to the 43 features.
+  embedding_dataset: satellite_embedding
+  embedding_year: 2025
+  # Adopted 2026-11-30: paired OA gain +0.029 (95% CI 0.009-0.049) on the reference sample.
+  use_embedding: true
+  model_version: v2
   target_oa: 0.90               # §8 acceptance level (forest / non-forest)
   medium_confidence_margin: 0.05  # OA within this of the target -> "Дунд" (design choice)
   reference:                    # §7.8 stratified reference sample (strata = map classes)
@@ -228,6 +235,18 @@ m06_carbon:                     # §7.7 (phase 5 module, built on user request 2
     agb_threshold_t_ha: 75
     below_threshold: {r: 0.39, range: [0.23, 0.96]}
     above_threshold: {r: 0.24, range: [0.15, 0.37]}
+
+global_products:                # plan 2026-11-30 (#7, #8, #10): ready-made national layers
+  canopy_height_max_m: 30       # legend top (ETH 2020 heights in the pilot reach ~25-30 m)
+  cci_year: 2022                # latest ESA CCI Biomass v6.0 epoch
+  biomass_max_mg_ha: 150        # legend top
+  gabam_years: [2001, 2021]     # GABAM years aligned with the Hansen timeline (2022+ not released)
+  gabam_burned_min: 0.5         # share of a 3 arc-second cell that must be burned in a year
+  # Checks (pipelines/validation/global_checks.py)
+  check_block_min_points: 30    # GEDI footprints per 10 km block for block means
+  check_gedi_points: 5000       # GEDI L2A footprints sampled over the pilot
+  gedi_min_sensitivity: 0.98    # GEDI L2A beam sensitivity for canopy heights (forest use)
+  check_tree_min_height_m: 3    # footprints treated as trees for the height check
 
 validation:                     # §8
   block_size_km: 10

@@ -90,3 +90,14 @@ Copernicus DEM GLO-30 (§4.3-ын мэдэгдэлтэй).
 | eslint, typescript (dev) | 9.39.5, 5.9.3 | MIT, Apache-2.0 |
 
 ¹ shadcn/ui-ийн `Sonner` бүрэлдэхүүн өнгөний горимд хэрэглэдэг; §5.1-ийн жагсаалтад шууд байгаагүй.
+
+## Өгөгдөл — «шилдэг бэлэн шийдэл» (2026-11-30, хэрэглэгчийн баталсан төлөвлөгөө)
+
+| Өгөгдөл | Ашиглалт | Лиценз | Эшлэл / анхааруулга |
+| --- | --- | --- | --- |
+| AlphaEarth Foundations Satellite Embedding V1 (Google / Google DeepMind) | 01 загвар v2-ийн шинж | CC BY 4.0 | «The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind.» |
+| ETH Global Canopy Height 2020 (Lang нар) | Улсын модны өндрийн давхарга | CC BY 4.0 | Lang, Jetz, Schindler, Wegner — A high-resolution canopy height model of the Earth |
+| ESA CCI Above-Ground Biomass v6.0 (Santoro & Cartus) | Улсын биомассын давхарга | ESA CCI нээлттэй өгөгдөл, эшлэх | doi:10.5285/95913ffb6467447ca72c4e9d8cf30501 |
+| GABAM 30 м (Long нар 2019) | Улсын шатсан оны давхарга | CC0 1.0 | Remote Sensing 11(5): 489; doi:10.7910/DVN/3CTMKP |
+
+Шинэ код сан нэмэгдээгүй (scikit-learn, xclim, rasterio, earthengine-api стект бий).

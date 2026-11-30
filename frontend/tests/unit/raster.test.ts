@@ -67,3 +67,29 @@ describe("tileUrl", () => {
     expect(u.searchParams.has("colormap_name")).toBe(false);
   });
 });
+
+describe("tileUrl for continuous global products", () => {
+  it("draws an integer range continuously and makes 0 (no trees) transparent", () => {
+    const height: MapLayer = {
+      ...lossYear,
+      slug: "canopy-height",
+      unit: "m",
+      cog_path: "/data/cog/national/canopy_height_eth_2020.tif",
+      palette: "viridis",
+      legend_json: {
+        type: "ramp",
+        colormap: "viridis",
+        bidx: 1,
+        rescale: [0, 30],
+        continuous: true,
+        display_nodata: 0,
+        temporal: "static",
+      },
+    };
+    const url = new URL(tileUrl(height, 2025).replace("{z}/{x}/{y}", "0/0/0"));
+    expect(url.searchParams.get("colormap_name")).toBe("viridis");
+    expect(url.searchParams.get("rescale")).toBe("0,30");
+    expect(url.searchParams.get("nodata")).toBe("0");
+    expect(url.searchParams.get("colormap")).toBeNull();
+  });
+});

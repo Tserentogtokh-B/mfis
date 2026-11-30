@@ -11,7 +11,10 @@
 ``severity`` — for each fire year (MCD64A1 burned forest >= ``min_burned_ha`` or VIIRS forest
 cells >= ``min_viirs_cells``): dNBR = NBR(summer y-1) - NBR(summer y) inside the fire evidence
 (MCD64A1 burned in y or within ``viirs_buffer_m`` of a VIIRS detection of y) on forest, in
-Key & Benson (2006) classes 0-4. COG ``m02/dnbr_severity_<y>.tif`` (int16): class, dNBR x 1000.
+Key & Benson (2006) classes 0-4. COG ``m02/dnbr_severity_<y>.tif`` (int16): class, dNBR x 1000,
+RBR x 1000. RBR = dNBR / (NBR_pre + 1.001) (Parks et al. 2014) agrees slightly better with
+field CBI than dNBR (mean R^2 0.786 vs 0.761 over 18 fires); it is published as a continuous
+band, and its class thresholds wait for CBI field plots (none yet in Mongolia's pilot).
 
 Pixel counts are reported as shares only; areas need the reference sample (§7.8).
 
@@ -81,6 +84,11 @@ def change_type(yod: np.ndarray, lossyear: np.ndarray, tolerance: int) -> np.nda
     out[both & ~close] = 3
     out[lt & ~hansen] = 4
     return out
+
+
+def rbr(dnbr: np.ndarray, nbr_pre: np.ndarray) -> np.ndarray:
+    """Relativized Burn Ratio, RBR = dNBR / (NBR_pre + 1.001) (Parks et al. 2014)."""
+    return dnbr / (nbr_pre + 1.001)
 
 
 def severity_classes(dnbr: np.ndarray, bounds: dict[str, float]) -> np.ndarray:
@@ -231,17 +239,34 @@ def build_severity() -> list[LayerRecord]:
             chunk_px=1024,
             workers=6,
         )[0]
+        pre = download(
+            nbr(summer_median(region, year - 1)).rename("NBR_pre").clip(region),
+            grid,
+            ["NBR_pre"],
+            dtype="float32",
+            nodata=FETCH_NODATA,
+            chunk_px=1024,
+            workers=6,
+        )[0]
         near = np.zeros(inside.shape, dtype=bool)
         det = firms[firms["year"] == year]
         near[det["row"].to_numpy(), det["col"].to_numpy()] = True
         if near.any():
             near = distance_transform_edt(~near) * grid.scale <= buffer_m
         evidence = burned[BURNED_YEARS.index(year)].astype(bool) | near
-        area = evidence & forest_frame(tc, loss, year) & inside & (arr != FETCH_NODATA)
+        area = (
+            evidence
+            & forest_frame(tc, loss, year)
+            & inside
+            & (arr != FETCH_NODATA)
+            & (pre != FETCH_NODATA)
+        )
         cls = severity_classes(arr, bounds)
-        out = np.full((2, grid.height, grid.width), I16_NODATA, dtype=np.int16)
+        out = np.full((3, grid.height, grid.width), I16_NODATA, dtype=np.int16)
         out[0][area] = cls[area]
         out[1][area] = np.round(np.clip(arr[area], -2, 2) * 1000).astype(np.int16)
+        rbr_area = rbr(arr[area], pre[area])
+        out[2][area] = np.round(np.clip(rbr_area, -2, 2) * 1000).astype(np.int16)
         shares = {
             str(k): round(float(np.mean(cls[area] == k)), 4) if area.any() else 0.0
             for k in range(5)
@@ -253,7 +278,7 @@ def build_severity() -> list[LayerRecord]:
             grid.crs,
             cog_dir() / rel,
             nodata=I16_NODATA,
-            band_names=["severity_class", "dnbr_x1000"],
+            band_names=["severity_class", "dnbr_x1000", "rbr_x1000"],
             tags={"year": str(year), "pre": f"summer {year - 1}", "post": f"summer {year}"},
         )
         records.append(
@@ -276,6 +301,9 @@ def build_severity() -> list[LayerRecord]:
                     "class_share": shares,
                     "fire_pixels": int(area.sum()),
                     "assessment": "initial (summer y-1 vs summer y)",
+                    "rbr_bidx": 3,
+                    "rbr_median": round(float(np.median(rbr_area)), 3) if area.any() else None,
+                    "rbr_note": "continuous; class thresholds await CBI field calibration",
                 },
                 year=year,
                 date_start=f"{year - 1}-06-16",

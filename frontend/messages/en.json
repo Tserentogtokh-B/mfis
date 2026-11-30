@@ -69,7 +69,10 @@
       "national-loss-year": "Tree-cover loss year — national (Hansen)",
       "fwi-latest": "Fire danger class (FWI) — national",
       "fire-danger-daily": "Daily fire danger (pilot)",
-      "live-fires": "Live fire detections (last 7 days)"
+      "live-fires": "Live fire detections (last 7 days)",
+      "burn-year": "Burn year — national (GABAM, 2001–2021)",
+      "canopy-height": "Canopy height — national (ETH 2020)",
+      "biomass-cci": "Above-ground biomass — national (ESA CCI 2022)"
     },
     "on": "Show",
     "reference": "Hansen GFC reference layer (stand-replacement loss only). Areas are not reported by pixel counting.",
@@ -258,7 +261,11 @@
     "osm": "OpenStreetMap",
     "soilgrids": "SoilGrids 2.0",
     "gedi": "GEDI",
-    "geoboundaries_mng": "geoBoundaries"
+    "geoboundaries_mng": "geoBoundaries",
+    "esa_cci_biomass": "ESA CCI Biomass v6",
+    "canopy_height_eth": "ETH Canopy Height 2020",
+    "gabam": "GABAM (Landsat burned area)",
+    "satellite_embedding": "AlphaEarth Satellite Embedding"
   },
   "timeline": {
     "label": "Year",

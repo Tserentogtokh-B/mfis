@@ -25,6 +25,7 @@ export function tileUrl(layer: MapLayer, year: number): string {
   const params = new URLSearchParams({ url: `file://${layer.cog_path}` });
   const legend = layer.legend_json;
   if (legend.bidx) params.set("bidx", String(legend.bidx));
+  if (legend.display_nodata !== undefined) params.set("nodata", String(legend.display_nodata));
   const [min, max] = legend.rescale ?? [0, 1];
   const ramp = RAMPS[legend.colormap ?? layer.palette];
   const classes = CLASS_LEGENDS[layer.slug];
@@ -35,7 +36,13 @@ export function tileUrl(layer: MapLayer, year: number): string {
     params.set("colormap", JSON.stringify(rangeColormap(ranges)));
   } else if (layer.palette === "none" || layer.palette === "rgb") {
     // Single-band greyscale (e.g. hillshade): TiTiler renders it as-is.
-  } else if (ramp && Number.isInteger(min) && Number.isInteger(max) && max - min < 256) {
+  } else if (
+    ramp &&
+    !legend.continuous &&
+    Number.isInteger(min) &&
+    Number.isInteger(max) &&
+    max - min < 256
+  ) {
     // Discrete classes: one colour per integer value; cumulative layers follow the timeline.
     const colors = sampleRamp(ramp, max - min + 1);
     const visibleMax =

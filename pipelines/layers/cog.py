@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -164,24 +165,42 @@ def write_cog(
     }
     cog_profile = dict(cog_profiles.get("deflate"))  # type: ignore[no-untyped-call]
     cog_profile.update({"blockxsize": 512, "blockysize": 512})
-    with MemoryFile() as mem:
-        with mem.open(**profile) as tmp:
-            tmp.write(stack)
-            if tags:
-                tmp.update_tags(**tags)
-            if band_names:
-                tmp.descriptions = tuple(band_names)
-        with mem.open() as tmp:
-            cog_translate(
-                tmp,
-                str(dest),
-                cog_profile,
-                overview_resampling=overview_resampling,
-                in_memory=stack.nbytes < LARGE_COG_BYTES,
-                quiet=True,
-                # Fixed creation options keep reruns byte-identical (no timestamps).
-                config={"GDAL_TIFF_INTERNAL_MASK": True},
-            )
+    large = stack.nbytes >= LARGE_COG_BYTES
+
+    def translate(src: Any) -> None:
+        cog_translate(
+            src,
+            str(dest),
+            cog_profile,
+            overview_resampling=overview_resampling,
+            in_memory=not large,
+            quiet=True,
+            # Fixed creation options keep reruns byte-identical (no timestamps).
+            config={"GDAL_TIFF_INTERNAL_MASK": True},
+        )
+
+    def fill(tmp: Any) -> None:
+        tmp.write(stack)
+        if tags:
+            tmp.update_tags(**tags)
+        if band_names:
+            tmp.descriptions = tuple(band_names)
+
+    if large:
+        # A national grid is ~2 GB per band: an in-RAM GTiff copy would double that inside an
+        # ~8 GB Docker VM, so the intermediate goes to the container's local temp disk.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "stack.tif"
+            with rasterio.open(path, "w", **profile) as tmp:
+                fill(tmp)
+            with rasterio.open(path) as tmp:
+                translate(tmp)
+    else:
+        with MemoryFile() as mem:
+            with mem.open(**profile) as tmp:
+                fill(tmp)
+            with mem.open() as tmp:
+                translate(tmp)
     is_valid, errors, _warnings = cog_validate(str(dest))
     if not is_valid:
         msg = f"invalid COG {dest}: {errors}"
