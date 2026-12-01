@@ -1,0 +1,53 @@
+# Production overlay (docs/deploy.md): one domain behind Caddy (automatic HTTPS).
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Routes: /api/v1, /api/schema, /api/docs, /admin -> Django; /cog -> TiTiler;
+# /martin -> Martin; everything else -> Next.js (standalone build).
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      MFIS_DOMAIN: ${MFIS_DOMAIN:?set MFIS_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+      - titiler
+      - martin
+
+  backend:
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: ${MFIS_DOMAIN},backend,localhost,127.0.0.1
+      CORS_ALLOWED_ORIGINS: https://${MFIS_DOMAIN}
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${MFIS_DOMAIN}
+
+  worker:
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: ${MFIS_DOMAIN},backend,localhost,127.0.0.1
+
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        NEXT_PUBLIC_API_URL: https://${MFIS_DOMAIN}/api/v1
+        NEXT_PUBLIC_TITILER_URL: https://${MFIS_DOMAIN}
+        NEXT_PUBLIC_MARTIN_URL: https://${MFIS_DOMAIN}/martin
+    image: mfis-frontend:prod
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes: !reset []
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+
+volumes:
+  caddy_data:
+  caddy_config:

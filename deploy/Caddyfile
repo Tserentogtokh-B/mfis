@@ -1,0 +1,17 @@
+# MFIS reverse proxy; HTTPS certificates are issued automatically for {$MFIS_DOMAIN}.
+{$MFIS_DOMAIN} {
+	encode zstd gzip
+	@api path /api/v1/* /api/schema* /api/docs* /admin* /static/*
+	handle @api {
+		reverse_proxy backend:8000
+	}
+	handle /cog/* {
+		reverse_proxy titiler:8000
+	}
+	handle_path /martin/* {
+		reverse_proxy martin:3000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
