@@ -49,6 +49,54 @@ live:                           # scheduler service (pipelines/live/run.py)
   firms_days: 2                 # each refresh re-reads yesterday and today (late arrivals)
   fwi_hour_utc: 6               # daily FWI extension after this hour (ERA5-Land lags ~5 days)
 
+static_sources:                 # plan 2026-12-01 #2: forest-only fire alerts (FSI FAST, FIRMS STA)
+  # FIRMS Static Thermal Anomalies (2025): detections on a ~400 m grid, cells with >= 5 a year,
+  # buffered ~375 m. Ours: every VIIRS standard-processing detection the archive marks
+  # type 2 ("static land source") plus cells that burn in >= min_years different years
+  # (forest does not re-burn in the same 400 m cell year after year; industry does).
+  cell_deg: 0.004
+  min_detections_type2: 1
+  recurrence_min_years: 3
+  recurrence_min_per_year: 2
+  ring_cells: 1                 # also mask the 8 neighbours (VIIRS 375 m footprint, geolocation)
+  osm_tags:                     # OpenStreetMap features treated as heat sources (Geofabrik)
+    landuse: [quarry, industrial]
+    man_made: [works, kiln, chimney]
+    power: [plant]
+    industrial: [mine, oil, gas, refinery]
+  osm_buffer_m: 400
+
+fire_alerts:                    # plan 2026-12-01 #2: alert = in-forest, not static, clustered
+  cluster_distance_m: 750       # 2 x the 375 m VIIRS pixel
+  cluster_hours: 48
+  large_fire_min_pixels: 3      # FSI large forest fire rule: > 3 juxtaposed VIIRS pixels
+  near_forest_m: 1000           # "near forest" class, hidden by default
+
+national_reference:             # plan 2026-12-01 #1: national forest reference sample (§7.8, FREL)
+  year: 2025
+  forest_share_pct: 50          # same majority rule as forest_at (375 m footprint)
+  near_forest_km: 3
+  # Strata from WorldCover 2021 tree share on the national 30 m EPSG:6933 grid. Sizes are
+  # fixed (not proportional): the far stratum covers most of the country but holds almost
+  # no forest, so a small check is enough there (FREL used 2.25 km vs 9 km grids likewise).
+  allocation: {forest: 200, mixed: 150, near: 200, far: 50}
+  window: 2048
+  workers: 4
+
+fire_check:                     # plan 2026-12-01 #1: DETER-style audit of the alert rule
+  first_year: 2019              # Sentinel-2 L2A covers Mongolia from late 2018
+  last_year: 2025
+  allocation: {forest_event: 80, forest_large: 40, near_event: 40, static_cell: 40}
+  post_days: [2, 60]            # post-fire image window after the last detection
+  chip_km: 3.0
+
+chips:                          # Sentinel-2 chips for visual interpretation (labelling page)
+  size_px: 192
+  scale_m: 10
+  stretch_max: 0.3              # reflectance shown as white (true colour)
+  swir_stretch_max: 0.45        # SWIR false colour (B12, B8A, B4): burn scars dark red
+  workers: 8
+
 fwi:                            # phase 1e: ERA5-Land noon inputs -> CFFWIS (§7.4)
   first_date: "2011-10-01"      # start-up period before the 2012 training years
   last_date: "2026-11-15"       # ERA5-Land latency ~5 days (latest hour seen 2026-11-20)

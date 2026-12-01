@@ -1,3 +1,4 @@
+import { API_URL } from "@/lib/config";
 /** Helpers of the reference labelling page (pure, unit-tested). */
 import type { ReferenceSample } from "./api";
 
@@ -18,4 +19,17 @@ export function nextUnlabelled(samples: readonly ReferenceSample[], from: number
     if (samples[i].label === null) return i;
   }
   return -1;
+}
+
+/** Labelling sets served by the backend (apps.analysis.sample_sets), in display order. */
+export const SET_IDS = ["m01", "m01-national", "m03-fires"] as const;
+export type SetId = (typeof SET_IDS)[number];
+
+/** Chip kinds written by pipelines/validation/chips.py. */
+export const CHIP_KINDS = ["summer", "autumn", "pre", "post", "recent"] as const;
+export type ChipKind = (typeof CHIP_KINDS)[number];
+
+/** Absolute URL of an API-relative chip path (`/api/v1/reference/...`). */
+export function chipUrl(path: string): string {
+  return API_URL.replace(/\/api\/v1\/?$/, "") + path;
 }

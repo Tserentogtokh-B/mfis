@@ -67,6 +67,8 @@ class ReferenceSample(models.Model):
         TEST = "test", "test"
 
     module = models.CharField(max_length=4, choices=MODULE_CHOICES, db_index=True)
+    # Labelling design (apps.analysis.sample_sets): "m01" pilot, "m01-national", "m03-fires".
+    sample_set = models.CharField(max_length=32, db_index=True, default="m01")
     sample_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
     label = models.CharField(max_length=64, blank=True, default="")
     year = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -75,6 +77,9 @@ class ReferenceSample(models.Model):
     block_id = models.CharField(max_length=32, db_index=True)
     geom = models.PointField(srid=4326)
     footprint = models.PolygonField(srid=4326, null=True, blank=True)
+    # Interpreter-visible extras from the design's public.json (image chips, event dates);
+    # never the stratum or map class (blind design).
+    meta = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -96,6 +101,10 @@ class ReferenceLabel(models.Model):
         FOREST = "1", "forest"
         NON_FOREST = "0", "non-forest"
         UNKNOWN = "x", "not interpretable"
+        # Fire alert audit (sample set m03-fires)
+        BURNT_FOREST = "b", "burn scar in forest"
+        NOT_FOREST_FIRE = "n", "fire or heat outside forest"
+        INDUSTRIAL = "i", "industrial, mining or settlement heat source"
 
     sample = models.ForeignKey(ReferenceSample, on_delete=models.CASCADE, related_name="labels")
     interpreter = models.CharField(max_length=1, choices=Interpreter.choices)

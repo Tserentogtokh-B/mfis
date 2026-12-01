@@ -392,7 +392,7 @@
     "fwi_latest": "Fire Weather Index (FWI), latest in-season day"
   },
   "reference": {
-    "title": "Reference sample labelling — forest / non-forest",
+    "title": "Reference sample labelling",
     "back": "Back to dashboard",
     "interpreter": "Interpreter",
     "interpreterA": "Interpreter A",
@@ -409,13 +409,14 @@
     "basemapOsm": "Map",
     "panel": "Labelling panel",
     "progress": "You have labelled",
-    "question": "Was this yellow 30 × 30 m square forest in summer 2025?",
     "answer": {
       "0": "Non-forest",
       "1": "Forest",
-      "x": "Unknown"
+      "x": "Unknown",
+      "b": "Burnt forest",
+      "n": "Outside forest",
+      "i": "Industrial / mining"
     },
-    "criteria": "Forest: living tree canopy ≥ 10% inside the square, part of a wooded area larger than 0.5 ha. Burned, cut or without living trees is “Non-forest”. Without clear imagery choose “Unknown” — do not guess.",
     "cover": "Canopy cover (optional)",
     "imagery": "Imagery used and date",
     "imageryPlaceholder": "e.g. Google Earth 2023-07",
@@ -435,11 +436,43 @@
       "0": "Non-forest",
       "1": "Forest",
       "x": "Unknown",
-      "none": "Not labelled"
+      "none": "Not labelled",
+      "b": "Burnt forest",
+      "n": "Outside forest",
+      "i": "Industrial / mining"
     },
-    "keys": "Keys: 1 forest, 0 non-forest, X unknown, ← → move",
     "blind": "Model prediction hidden",
-    "open": "Label the reference sample"
+    "open": "Label the reference sample",
+    "setLabel": "Sample set",
+    "chipsTitle": "Sentinel-2 imagery (10 m); yellow square = the 30 m point",
+    "eventInfo": "Detections: {first} – {last}, {n} points",
+    "chips": {
+      "summer": "Summer 2025 (true colour)",
+      "autumn": "Autumn 2025 — larch turns yellow, pine and cedar stay green",
+      "pre": "Before the fire (SWIR false colour)",
+      "post": "After the fire (SWIR): burnt ground dark red",
+      "recent": "Latest summer (true colour)"
+    },
+    "sets": {
+      "m01": {
+        "name": "Pilot area",
+        "question": "Was this yellow 30 × 30 m square forest in summer 2025?",
+        "criteria": "Forest: live tree canopy cover ≥ 10% in a treed patch larger than 0.5 ha. Burnt, cleared or without live trees is \"Non-forest\". Without clear imagery choose \"Don't know\" — do not guess.",
+        "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
+      },
+      "m01-national": {
+        "name": "National forest sample",
+        "question": "Was this yellow 30 × 30 m square forest in 2025?",
+        "criteria": "Forest: live tree canopy cover ≥ 10% in a treed patch larger than 0.5 ha (not shrubs or saxaul). Green in summer and yellow in autumn is larch; green in autumn too is pine, cedar or spruce. Burnt or cleared is \"Non-forest\". If unsure open Google Earth; otherwise \"Don't know\".",
+        "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
+      },
+      "m03-fires": {
+        "name": "Fire alert audit",
+        "question": "Was this heat detection a fire in forest?",
+        "criteria": "In the \"after\" image burnt ground is dark red and live vegetation green. A new dark red patch where trees stood before is \"Burnt forest\". Burnt steppe, cropland or other open land is \"Outside forest\". A mine, plant, power station or settlement (check Google Earth) is \"Industrial / mining\".",
+        "keys": "Keys: B burnt forest, N outside forest, I industrial/mining, X don't know, ← → move"
+      }
+    }
   },
   "nav": {
     "label": "Main menu",

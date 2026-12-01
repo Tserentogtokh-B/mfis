@@ -385,7 +385,8 @@ export const ReportJobSchema = z.object({
 });
 export type ReportJob = z.infer<typeof ReportJobSchema>;
 
-export const ReferenceAnswerSchema = z.enum(["0", "1", "x"]);
+/** Forest sets: 1 forest, 0 non-forest; fire audit: b burnt forest, n outside forest, i industrial; x unknown. */
+export const ReferenceAnswerSchema = z.enum(["0", "1", "x", "b", "n", "i"]);
 export type ReferenceAnswer = z.infer<typeof ReferenceAnswerSchema>;
 
 export const ReferenceSampleSchema = z.object({
@@ -393,6 +394,8 @@ export const ReferenceSampleSchema = z.object({
   lon: z.number(),
   lat: z.number(),
   footprint: z.array(z.tuple([z.number(), z.number()])).nullable(),
+  chips: z.array(z.object({ kind: z.string(), url: z.string() })).default([]),
+  info: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
   label: ReferenceAnswerSchema.nullable(),
   tree_cover_pct: z.number().nullable(),
   imagery: z.string(),
@@ -403,8 +406,19 @@ export type ReferenceSample = z.infer<typeof ReferenceSampleSchema>;
 
 const ProgressSchema = z.object({ a: z.number(), b: z.number() });
 
+export const ReferenceSetInfoSchema = z.object({
+  id: z.string(),
+  module: z.string(),
+  answers: z.array(ReferenceAnswerSchema),
+  tree_cover: z.boolean(),
+  total: z.number(),
+  progress: ProgressSchema,
+});
+export type ReferenceSetInfo = z.infer<typeof ReferenceSetInfoSchema>;
+
 export const ReferenceSetSchema = z.object({
   module: z.string(),
+  set: ReferenceSetInfoSchema.optional(),
   year: z.number().nullable(),
   interpreter: z.enum(["a", "b"]),
   total: z.number(),
@@ -513,6 +527,8 @@ export const api = {
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
   nationalStats: (signal?: AbortSignal) =>
     request("/stats/national", NationalStatsSchema, { signal }),
+  referenceSets: (signal?: AbortSignal) =>
+    request("/reference/sets", z.object({ sets: z.array(ReferenceSetInfoSchema) }), { signal }),
   referenceSamples: (module: string, interpreter: "a" | "b", signal?: AbortSignal) =>
     request(`/reference/${module}/samples?interpreter=${interpreter}`, ReferenceSetSchema, {
       signal,

@@ -24,7 +24,15 @@ import {
 } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { groupBySlug, pickLayer } from "@/lib/layers";
-import { imageryLinks, nextUnlabelled } from "@/lib/reference";
+import {
+  CHIP_KINDS,
+  type ChipKind,
+  chipUrl,
+  imageryLinks,
+  nextUnlabelled,
+  SET_IDS,
+  type SetId,
+} from "@/lib/reference";
 import { useErrorMessage, useLayers } from "@/lib/queries";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
@@ -34,22 +42,30 @@ const ReferenceMap = dynamic(() => import("@/components/reference/reference-map"
   loading: () => <Skeleton className="size-full rounded-none" />,
 });
 
-const MODULE = "m01";
 type Interpreter = "a" | "b";
 const COVER_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
-const ANSWERS: { value: ReferenceAnswer; key: string; style: string }[] = [
-  { value: "1", key: "1", style: "data-[on=true]:bg-brand data-[on=true]:text-white" },
-  { value: "0", key: "0", style: "data-[on=true]:bg-zinc-700 data-[on=true]:text-white" },
-  { value: "x", key: "X", style: "data-[on=true]:bg-amber-700 data-[on=true]:text-white" },
-];
+const FOREST_ANSWERS: ReferenceAnswer[] = ["1", "0", "x"];
+const ANSWER_STYLE: Record<ReferenceAnswer, string> = {
+  "1": "data-[on=true]:bg-brand data-[on=true]:text-white",
+  "0": "data-[on=true]:bg-zinc-700 data-[on=true]:text-white",
+  x: "data-[on=true]:bg-amber-700 data-[on=true]:text-white",
+  b: "data-[on=true]:bg-red-800 data-[on=true]:text-white",
+  n: "data-[on=true]:bg-zinc-700 data-[on=true]:text-white",
+  i: "data-[on=true]:bg-sky-800 data-[on=true]:text-white",
+};
+const ANSWER_KEY: Record<ReferenceAnswer, string> = { "1": "1", "0": "0", x: "X", b: "B", n: "N", i: "I" };
 const CELL_STYLE: Record<ReferenceAnswer | "none", string> = {
   "1": "bg-brand",
   "0": "bg-zinc-500",
   x: "bg-amber-500",
+  b: "bg-red-700",
+  n: "bg-zinc-500",
+  i: "bg-sky-700",
   none: "bg-transparent ring-1 ring-inset ring-zinc-300 dark:ring-zinc-600",
 };
 const KEY_INTERPRETER = "mfis.reference.interpreter";
 const KEY_IMAGERY = "mfis.reference.imagery";
+const KEY_SET = "mfis.reference.set";
 const STORE_EVENT = "mfis-storage";
 
 function subscribe(onChange: () => void): () => void {
@@ -78,8 +94,60 @@ function useStored(key: string): [string, (value: string) => void] {
   return [value, set];
 }
 
+function isSetId(value: string): value is SetId {
+  return (SET_IDS as readonly string[]).includes(value);
+}
+
+/** Sentinel-2 chips of a sample with the footprint marked in the middle. */
+function Chips({ sample, setId }: { sample: ReferenceSample; setId: SetId }) {
+  const t = useTranslations("reference");
+  const chips = sample.chips.filter((c): c is { kind: ChipKind; url: string } =>
+    (CHIP_KINDS as readonly string[]).includes(c.kind),
+  );
+  if (chips.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="ref-chips">
+      <h3 id="ref-chips" className="text-xs font-medium">
+        {t("chipsTitle")}
+      </h3>
+      <div className="grid grid-cols-2 gap-2">
+        {chips.map((c) => (
+          <figure key={c.kind} className="flex flex-col gap-1">
+            <div className="relative aspect-square overflow-hidden rounded-lg border bg-zinc-900">
+              {/* eslint-disable-next-line @next/next/no-img-element -- API-served PNG chips */}
+              <img
+                src={chipUrl(c.url)}
+                alt={t(`chips.${c.kind}`)}
+                loading="lazy"
+                className={cn(
+                  "size-full object-cover [image-rendering:pixelated]",
+                  // Forest reflectance is low: brighten true colour so crowns and gaps show.
+                  c.kind !== "pre" && c.kind !== "post" && "brightness-[1.7] contrast-[1.15]",
+                )}
+              />
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-yellow-300",
+                  setId === "m03-fires" ? "size-1/4 rounded-full" : "size-[max(6px,1.6%)]",
+                )}
+              />
+            </div>
+            <figcaption className="text-muted-foreground text-[11px] leading-snug">
+              {t(`chips.${c.kind}`)}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 type PanelProps = {
   sample: ReferenceSample;
+  setId: SetId;
+  answers: ReferenceAnswer[];
+  treeCover: boolean;
   lastImagery: string;
   onAnswer: (value: ReferenceAnswer, fields: Omit<LabelInput, "label">) => void;
   onClear: () => void;
@@ -88,79 +156,111 @@ type PanelProps = {
 };
 
 /** Answer buttons and optional fields of one sample (state resets per sample via ``key``). */
-function SamplePanel({ sample, lastImagery, onAnswer, onClear, onMove, onNextOpen }: PanelProps) {
+function SamplePanel({
+  sample,
+  setId,
+  answers,
+  treeCover,
+  lastImagery,
+  onAnswer,
+  onClear,
+  onMove,
+  onNextOpen,
+}: PanelProps) {
   const t = useTranslations("reference");
+  const locale = useAppLocale();
   const [cover, setCover] = useState<number | null>(sample.tree_cover_pct);
   const [imagery, setImagery] = useState(sample.imagery || lastImagery);
   const [notes, setNotes] = useState(sample.notes);
   const links = imageryLinks(sample);
 
   const answer = useCallback(
-    (value: ReferenceAnswer) => onAnswer(value, { tree_cover_pct: cover, imagery, notes }),
-    [onAnswer, cover, imagery, notes],
+    (value: ReferenceAnswer) =>
+      onAnswer(value, { tree_cover_pct: treeCover ? cover : null, imagery, notes }),
+    [onAnswer, treeCover, cover, imagery, notes],
   );
 
   useEffect(() => {
+    // "n"/"p" move between samples unless "n" is an answer of this set (fire audit).
+    const letterNav = !answers.includes("n");
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "1") answer("1");
-      else if (k === "0") answer("0");
-      else if (k === "x") answer("x");
-      else if (k === "arrowright" || k === "n") onMove(1);
-      else if (k === "arrowleft" || k === "p") onMove(-1);
+      const hit = answers.find((a) => a === k);
+      if (hit) answer(hit);
+      else if (k === "arrowright" || (letterNav && k === "n")) onMove(1);
+      else if (k === "arrowleft" || (letterNav && k === "p")) onMove(-1);
       else return;
       e.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [answer, onMove]);
+  }, [answer, answers, onMove]);
+
+  const first = sample.info.first;
+  const last = sample.info.last;
+  const detections = sample.info.detections;
 
   return (
     <>
       <section aria-labelledby="ref-question" className="flex flex-col gap-3">
         <h2 id="ref-question" className="text-[15px] leading-snug font-semibold">
-          {t("question")}
+          {t(`sets.${setId}.question`)}
         </h2>
-        <div className="grid grid-cols-3 gap-2">
-          {ANSWERS.map((a) => (
+        {first !== undefined && (
+          <p className="bg-muted rounded-md px-2.5 py-1.5 text-xs tabular-nums">
+            {t("eventInfo", {
+              first: String(first),
+              last: String(last ?? first),
+              n: formatNumber(Number(detections ?? 0), locale),
+            })}
+          </p>
+        )}
+        <div className={cn("grid gap-2", answers.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
+          {answers.map((a) => (
             <Button
-              key={a.value}
+              key={a}
               variant="outline"
-              data-on={sample.label === a.value}
-              aria-pressed={sample.label === a.value}
-              className={cn("h-14 flex-col gap-0.5 text-[13px] font-semibold", a.style)}
-              onClick={() => answer(a.value)}
+              data-on={sample.label === a}
+              aria-pressed={sample.label === a}
+              className={cn("h-14 flex-col gap-0.5 text-[13px] font-semibold", ANSWER_STYLE[a])}
+              onClick={() => answer(a)}
             >
-              {t(`answer.${a.value}`)}
-              <kbd className="text-[10px] font-normal opacity-70">{a.key}</kbd>
+              {t(`answer.${a}`)}
+              <kbd className="text-[10px] font-normal opacity-70">{ANSWER_KEY[a]}</kbd>
             </Button>
           ))}
         </div>
-        <p className="text-muted-foreground text-xs leading-relaxed">{t("criteria")}</p>
+        <p className="text-muted-foreground text-xs leading-relaxed">{t(`sets.${setId}.criteria`)}</p>
       </section>
 
+      <Chips sample={sample} setId={setId} />
+
       <section className="flex flex-col gap-2" aria-labelledby="ref-cover">
-        <h3 id="ref-cover" className="text-xs font-medium">
-          {t("cover")}
-        </h3>
-        <div className="flex flex-wrap gap-1">
-          {COVER_STEPS.map((c) => (
-            <Button
-              key={c}
-              type="button"
-              size="sm"
-              variant={cover === c ? "default" : "outline"}
-              className="h-7 min-w-10 px-2 text-xs tabular-nums"
-              aria-pressed={cover === c}
-              onClick={() => setCover(cover === c ? null : c)}
-            >
-              {c}%
-            </Button>
-          ))}
-        </div>
+        {treeCover && (
+          <>
+            <h3 id="ref-cover" className="text-xs font-medium">
+              {t("cover")}
+            </h3>
+            <div className="flex flex-wrap gap-1">
+              {COVER_STEPS.map((c) => (
+                <Button
+                  key={c}
+                  type="button"
+                  size="sm"
+                  variant={cover === c ? "default" : "outline"}
+                  className="h-7 min-w-10 px-2 text-xs tabular-nums"
+                  aria-pressed={cover === c}
+                  onClick={() => setCover(cover === c ? null : c)}
+                >
+                  {c}%
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
         <label className="flex flex-col gap-1 text-xs font-medium">
           {t("imagery")}
           <Input
@@ -229,20 +329,37 @@ export function Labelling() {
   const client = useQueryClient();
   const [storedInterpreter, setStoredInterpreter] = useStored(KEY_INTERPRETER);
   const [lastImagery, setLastImagery] = useStored(KEY_IMAGERY);
+  const [storedSet, setStoredSet] = useStored(KEY_SET);
   const interpreter: Interpreter | null =
     storedInterpreter === "a" || storedInterpreter === "b" ? storedInterpreter : null;
   const [chosen, setChosen] = useState<number | null>(null);
-  const [basemap, setBasemap] = useState<ReferenceBasemap>("s2");
+  const [basemapChoice, setBasemap] = useState<ReferenceBasemap | null>(null);
   const [jump, setJump] = useState("");
 
-  const queryKey = useMemo(() => ["reference", MODULE, interpreter] as const, [interpreter]);
+  const sets = useQuery({
+    queryKey: ["reference-sets"],
+    queryFn: ({ signal }) => api.referenceSets(signal),
+    staleTime: 60_000,
+  });
+  const loadedSets = useMemo(
+    () => (sets.data?.sets ?? []).filter((s) => s.total > 0 && isSetId(s.id)),
+    [sets.data],
+  );
+  const setId: SetId = isSetId(storedSet) && loadedSets.some((s) => s.id === storedSet)
+    ? storedSet
+    : ((loadedSets[0]?.id as SetId | undefined) ?? "m01");
+  const basemap: ReferenceBasemap = basemapChoice ?? (setId === "m01" ? "s2" : "osm");
+
+  const queryKey = useMemo(() => ["reference", setId, interpreter] as const, [setId, interpreter]);
   const set = useQuery({
     queryKey,
-    queryFn: ({ signal }) => api.referenceSamples(MODULE, interpreter as Interpreter, signal),
+    queryFn: ({ signal }) => api.referenceSamples(setId, interpreter as Interpreter, signal),
     enabled: interpreter !== null,
     staleTime: Number.POSITIVE_INFINITY,
   });
   const samples = useMemo(() => set.data?.samples ?? [], [set.data]);
+  const answers = set.data?.set?.answers ?? FOREST_ANSWERS;
+  const treeCover = set.data?.set?.tree_cover ?? true;
   const firstOpen = useMemo(() => {
     const i = samples.findIndex((s) => s.label === null);
     return i >= 0 ? i : 0;
@@ -271,10 +388,11 @@ export function Labelling() {
 
   const save = useMutation({
     mutationFn: ({ id, body }: { id: string; body: LabelInput }) =>
-      api.saveReferenceLabel(MODULE, id, interpreter as Interpreter, body),
+      api.saveReferenceLabel(setId, id, interpreter as Interpreter, body),
     onSuccess: (saved) => {
       const { progress, ...fields } = saved;
       patch(saved.sample_id, fields, progress);
+      void client.invalidateQueries({ queryKey: ["reference-sets"] });
     },
     onError: (err) => {
       toast.error(t("saveError", { reason: errorMessage(err) }));
@@ -283,7 +401,7 @@ export function Labelling() {
   });
 
   const clear = useMutation({
-    mutationFn: (id: string) => api.clearReferenceLabel(MODULE, id, interpreter as Interpreter),
+    mutationFn: (id: string) => api.clearReferenceLabel(setId, id, interpreter as Interpreter),
     onSuccess: () => void client.invalidateQueries({ queryKey }),
     onError: (err) => toast.error(t("saveError", { reason: errorMessage(err) })),
   });
@@ -315,6 +433,13 @@ export function Labelling() {
     if (value !== "a" && value !== "b") return;
     setChosen(null);
     setStoredInterpreter(value);
+  }
+
+  function chooseSet(value: string) {
+    if (!isSetId(value)) return;
+    setChosen(null);
+    setBasemap(null);
+    setStoredSet(value);
   }
 
   const done = set.data ? set.data.progress[set.data.interpreter] : 0;
@@ -401,9 +526,35 @@ export function Labelling() {
           </div>
 
           <aside
-            className="bg-card flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl border p-4 shadow-sm lg:w-[400px]"
+            className="bg-card flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl border p-4 shadow-sm lg:w-[420px]"
             aria-label={t("panel")}
           >
+            {loadedSets.length > 1 && (
+              <section className="flex flex-col gap-1.5" aria-labelledby="ref-sets">
+                <h3 id="ref-sets" className="text-xs font-medium">
+                  {t("setLabel")}
+                </h3>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={setId}
+                  onValueChange={chooseSet}
+                  className="flex w-full flex-wrap justify-start"
+                  aria-label={t("setLabel")}
+                >
+                  {loadedSets.map((s) => (
+                    <ToggleGroupItem key={s.id} value={s.id} className="h-auto flex-1 flex-col gap-0 px-2 py-1 text-[11px]">
+                      <span className="font-medium">{t(`sets.${s.id as SetId}.name`)}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatNumber(s.progress[interpreter], locale)} / {formatNumber(s.total, locale)}
+                      </span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </section>
+            )}
+
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">{t("progress")}</span>
@@ -427,8 +578,11 @@ export function Labelling() {
             </div>
 
             <SamplePanel
-              key={`${interpreter}-${sample.sample_id}`}
+              key={`${setId}-${interpreter}-${sample.sample_id}`}
               sample={sample}
+              setId={setId}
+              answers={answers}
+              treeCover={treeCover}
               lastImagery={lastImagery}
               onAnswer={onAnswer}
               onClear={() => clear.mutate(sample.sample_id)}
@@ -482,7 +636,7 @@ export function Labelling() {
                 ))}
               </div>
               <div className="text-muted-foreground flex flex-wrap gap-3 text-[11px]">
-                {(["1", "0", "x", "none"] as const).map((k) => (
+                {[...answers, "none" as const].map((k) => (
                   <span key={k} className="flex items-center gap-1">
                     <span className={cn("size-2.5 rounded-[2px]", CELL_STYLE[k])} />
                     {t(`legend.${k}`)}
@@ -492,7 +646,7 @@ export function Labelling() {
             </section>
 
             <p className="text-muted-foreground border-t pt-3 text-[11px] leading-relaxed">
-              {t("keys")} ·{" "}
+              {t(`sets.${setId}.keys`)} ·{" "}
               <Badge variant="outline" className="h-4 text-[10px]">
                 {t("blind")}
               </Badge>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReferenceSample } from "@/lib/api";
-import { imageryLinks, nextUnlabelled } from "@/lib/reference";
+import { chipUrl, imageryLinks, nextUnlabelled } from "@/lib/reference";
 
 function s(id: string, label: ReferenceSample["label"]): ReferenceSample {
   return {
@@ -9,6 +9,8 @@ function s(id: string, label: ReferenceSample["label"]): ReferenceSample {
     lon: 110.68,
     lat: 48.24,
     footprint: null,
+    chips: [],
+    info: {},
     label,
     tree_cover_pct: null,
     imagery: "",
@@ -29,5 +31,13 @@ describe("reference labelling helpers", () => {
     const links = imageryLinks({ lat: 48.2374793, lon: 110.6803473 });
     expect(links.maps).toContain("@48.237479,110.680347");
     expect(links.earth).toContain("@48.237479,110.680347");
+  });
+});
+
+describe("reference chips", () => {
+  it("serves chips from the API origin", () => {
+    expect(chipUrl("/api/v1/reference/m01-national/chips/N0001_summer.png")).toBe(
+      "http://localhost:8100/api/v1/reference/m01-national/chips/N0001_summer.png",
+    );
   });
 });

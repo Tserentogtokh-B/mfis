@@ -101,3 +101,48 @@ def test_not_loaded(api: APIClient) -> None:
     resp = api.get(URL, {"interpreter": "a"})
     assert resp.status_code == 400
     assert resp.json()["code"] == "reference_not_loaded"
+
+
+def _fire_set(tmp_path: Path) -> Path:
+    root = tmp_path / "reference" / "m03" / "fire_check"
+    (root / "chips").mkdir(parents=True)
+    with (root / "key.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sample_id", "lon", "lat", "stratum", "block_id"])
+        w.writerow(["F0001", 108.1, 49.2, "forest_event", "1_2"])
+    (root / "public.json").write_text(
+        json.dumps(
+            {
+                "F0001": {
+                    "chips": [{"kind": "post", "file": "F0001_post.png"}],
+                    "info": {"first": "2021-04-02", "last": "2021-04-03", "detections": 7},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "chips" / "F0001_post.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    return root
+
+
+def test_sample_sets_have_their_own_answers_and_chips(tmp_path: Path) -> None:
+    _fire_set(tmp_path)
+    api = APIClient()
+    with override_settings(MFIS_DATA_DIR=tmp_path):
+        call_command("load_reference_sample", "--set", "m03-fires", stdout=StringIO())
+        sets = {s["id"]: s for s in api.get("/api/v1/reference/sets").json()["sets"]}
+        assert sets["m03-fires"]["answers"] == ["b", "n", "i", "x"]
+        assert sets["m03-fires"]["total"] == 1
+        body = api.get("/api/v1/reference/m03-fires/samples", {"interpreter": "a"}).json()
+        sample = body["samples"][0]
+        assert "stratum" not in sample  # blind: never the stratum
+        assert sample["info"]["detections"] == 7
+        chip = sample["chips"][0]["url"]
+        assert chip == "/api/v1/reference/m03-fires/chips/F0001_post.png"
+        assert api.get(chip).status_code == 200
+        assert api.get("/api/v1/reference/m03-fires/chips/..%2Fkey.csv").status_code == 404
+        url = "/api/v1/reference/m03-fires/samples/F0001/labels/a"
+        assert api.put(url, {"label": "1"}, format="json").status_code == 400  # forest answer
+        saved = api.put(url, {"label": "b", "tree_cover_pct": 40}, format="json").json()
+        assert saved["label"] == "b"
+        assert saved["tree_cover_pct"] is None  # the fire set asks no tree cover

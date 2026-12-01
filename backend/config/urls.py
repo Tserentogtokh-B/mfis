@@ -4,7 +4,12 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from apps.analysis.reference import ReferenceLabelView, ReferenceSampleListView
+from apps.analysis.reference import (
+    ReferenceChipView,
+    ReferenceLabelView,
+    ReferenceSampleListView,
+    ReferenceSetListView,
+)
 from apps.analysis.views import AoiSummaryView, ModelCardView, NationalStatsView
 from apps.aoi.views import AdminUnitDetailView, AdminUnitListView, AoiDetailView, AoiListCreateView
 from apps.common.views import GlossaryView, HealthView, ModulesView, SourcesView
@@ -32,15 +37,21 @@ api_v1 = [
     path("fires/live", FireLiveView.as_view(), name="fires-live"),
     path("fires/status", FireStatusView.as_view(), name="fires-status"),
     path("models/<str:module>/card", ModelCardView.as_view(), name="model-card"),
+    path("reference/sets", ReferenceSetListView.as_view(), name="reference-sets"),
     path(
-        "reference/<str:module>/samples",
+        "reference/<str:sample_set>/samples",
         ReferenceSampleListView.as_view(),
         name="reference-samples",
     ),
     path(
-        "reference/<str:module>/samples/<str:sample_id>/labels/<str:interpreter>",
+        "reference/<str:sample_set>/samples/<str:sample_id>/labels/<str:interpreter>",
         ReferenceLabelView.as_view(),
         name="reference-label",
+    ),
+    path(
+        "reference/<str:sample_set>/chips/<str:name>",
+        ReferenceChipView.as_view(),
+        name="reference-chip",
     ),
 ]
 
