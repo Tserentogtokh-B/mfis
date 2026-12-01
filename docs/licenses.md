@@ -101,3 +101,5 @@ Copernicus DEM GLO-30 (§4.3-ын мэдэгдэлтэй).
 | GABAM 30 м (Long нар 2019) | Улсын шатсан оны давхарга | CC0 1.0 | Remote Sensing 11(5): 489; doi:10.7910/DVN/3CTMKP |
 
 Шинэ код сан нэмэгдээгүй (scikit-learn, xclim, rasterio, earthengine-api стект бий).
+
+**Харуулах зураг (шинжилгээнд ашиглахгүй):** Esri World Imagery — зөвхөн лавлах түүврийн харааны тайлалд суурь зураг; «Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community» гэж тэмдэглэнэ (2026-12-01).

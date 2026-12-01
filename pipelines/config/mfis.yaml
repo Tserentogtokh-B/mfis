@@ -69,7 +69,7 @@ static_sources:                 # plan 2026-12-01 #2: forest-only fire alerts (F
 fire_alerts:                    # plan 2026-12-01 #2: alert = in-forest, not static, clustered
   cluster_distance_m: 750       # 2 x the 375 m VIIRS pixel
   cluster_hours: 48
-  large_fire_min_pixels: 3      # FSI large forest fire rule: > 3 juxtaposed VIIRS pixels
+  large_fire_min_pixels: 4      # FSI large forest fire rule: more than 3 juxtaposed VIIRS pixels
   near_forest_m: 1000           # "near forest" class, hidden by default
 
 national_reference:             # plan 2026-12-01 #1: national forest reference sample (§7.8, FREL)

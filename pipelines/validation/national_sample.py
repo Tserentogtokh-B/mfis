@@ -207,7 +207,8 @@ def build() -> dict[str, Any]:
         shares = [int(next(src.sample([transform * (c + 0.5, r + 0.5)]))[0]) for _, r, c in picked]
     order = rng.permutation(len(picked))
     to_geo = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
-    rows, features = [], []
+    rows: list[dict[str, Any]] = []
+    features: list[dict[str, Any]] = []
     for n, j in enumerate(order, start=1):
         k, r, c = picked[j]
         x, y = transform * (c + 0.5, r + 0.5)
@@ -243,11 +244,11 @@ def build() -> dict[str, Any]:
             write_blind_sheet(sheet, key)
     fc = {
         "type": "FeatureCollection",
-        "features": sorted(features, key=lambda f: f["properties"]["sample_id"]),
+        "features": sorted(features, key=lambda f: str(f["properties"]["sample_id"])),
     }
     (root / "footprints.geojson").write_text(json.dumps(fc) + "\n", encoding="utf-8")
     write_kml(root / "footprints.geojson", root / "footprints.kml")
-    design = {
+    design: dict[str, Any] = {
         "year": year,
         "seed": seed,
         "layer": LAYER,
@@ -265,7 +266,7 @@ def build() -> dict[str, Any]:
     (root / "design.json").write_text(json.dumps(design, indent=2) + "\n", encoding="utf-8")
     log.info(
         "national sample: %s",
-        json.dumps(dict(zip(STRATA, design["allocation"], strict=True))),
+        json.dumps(dict(zip(STRATA, [len(r) for r in ranks], strict=True))),
     )
     return design
 

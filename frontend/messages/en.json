@@ -472,7 +472,8 @@
         "criteria": "In the \"after\" image burnt ground is dark red and live vegetation green. A new dark red patch where trees stood before is \"Burnt forest\". Burnt steppe, cropland or other open land is \"Outside forest\". A mine, plant, power station or settlement (check Google Earth) is \"Industrial / mining\".",
         "keys": "Keys: B burnt forest, N outside forest, I industrial/mining, X don't know, ← → move"
       }
-    }
+    },
+    "basemapImagery": "High-res imagery (Esri)"
   },
   "nav": {
     "label": "Main menu",

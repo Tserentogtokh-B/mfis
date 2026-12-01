@@ -32,6 +32,10 @@ def parse_row(row: dict[str, str]) -> FireEvent:
         confidence=row["confidence"][:1].lower(),
         frp=float(row["frp"]) if row.get("frp") else None,
         in_forest=row.get("in_forest") in {"1", "true", "True"},
+        alert_class=row.get("alert_class") or "",
+        static_reason=row.get("static_reason") or "",
+        event_key=row.get("event_key") or "",
+        event_pixels=int(row.get("event_pixels") or 0),
         geom=Point(float(row["longitude"]), float(row["latitude"]), srid=4326),
     )
 
@@ -42,7 +46,15 @@ def upsert(batch: list[FireEvent]) -> None:
         batch,
         update_conflicts=True,
         unique_fields=["source", "acq_datetime", "geom"],
-        update_fields=["confidence", "frp", "in_forest"],
+        update_fields=[
+            "confidence",
+            "frp",
+            "in_forest",
+            "alert_class",
+            "static_reason",
+            "event_key",
+            "event_pixels",
+        ],
     )
 
 

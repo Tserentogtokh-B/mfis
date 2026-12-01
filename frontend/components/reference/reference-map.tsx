@@ -15,7 +15,25 @@ import { REFERENCE_SQUARE } from "@/lib/palettes";
 
 maplibregl.setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.href).href);
 
-export type ReferenceBasemap = "s2" | "osm";
+export type ReferenceBasemap = "imagery" | "s2" | "osm";
+
+/** Esri World Imagery (sub-metre where available): display only, for visual interpretation. */
+const IMAGERY_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    imagery: {
+      type: "raster",
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    },
+  },
+  layers: [
+    { id: "bg", type: "background", paint: { "background-color": "#1f2933" } },
+    { id: "imagery", type: "raster", source: "imagery" },
+  ],
+};
 
 /** Square of a sample as GeoJSON (falls back to ±15 m around the centre). */
 export function footprintFeature(sample: ReferenceSample): GeoJSON.Feature<GeoJSON.Polygon> {
@@ -66,7 +84,12 @@ export default function ReferenceMap({
   const t = useTranslations("reference");
   const mapRef = useRef<MapRef>(null);
   const feature = useMemo(() => footprintFeature(sample), [sample]);
-  const style = basemap === "s2" && truecolor ? s2Style(truecolor) : BASEMAPS.light;
+  const style =
+    basemap === "imagery"
+      ? IMAGERY_STYLE
+      : basemap === "s2" && truecolor
+        ? s2Style(truecolor)
+        : BASEMAPS.light;
 
   useEffect(() => {
     mapRef.current?.flyTo({ center: [sample.lon, sample.lat], zoom: 16, duration: 600 });

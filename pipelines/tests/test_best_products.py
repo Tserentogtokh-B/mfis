@@ -92,3 +92,39 @@ def test_agreement_separates_pattern_from_scale() -> None:
     assert stretched["pearson_r"] == 1.0
     assert stretched["r2"] < 0.5
     assert stretched["sd_predicted"] == pytest.approx(2 * stretched["sd_observed"], abs=0.01)
+
+
+def test_static_mask_and_fire_events(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pipelines.ingest import fire_alerts, static_sources
+
+    cfg = {
+        "cell_deg": 0.004,
+        "min_detections_type2": 1,
+        "recurrence_min_years": 3,
+        "recurrence_min_per_year": 2,
+    }
+    det = pd.DataFrame(
+        {
+            "latitude": [48.0001] * 6 + [49.0001, 50.0001],
+            "longitude": [107.0001] * 6 + [108.0001, 109.0001],
+            "year": [2015, 2015, 2016, 2016, 2017, 2017, 2018, 2018],
+            "type": [0, 0, 0, 0, 0, 0, 2, 0],
+        }
+    )
+    cells = static_sources.static_cells(det, cfg)
+    assert set(cells.values()) == {"recurrent", "type2"}  # 3 busy years; one type-2 detection
+    assert len(cells) == 2  # a single vegetation fire is never static
+    mask = static_sources.with_ring(cells, 1)
+    assert len(mask) == 18
+    monkeypatch.setattr(fire_alerts, "static_mask", lambda: (dict.fromkeys(mask, "type2"), 0.004))
+    assert fire_alerts.static_reason_at(np.array([108.0001]), np.array([49.0001]))[0] == "type2"
+    # Two detections 300 m and 2 h apart form one event; a third 20 km away is its own event.
+    lons = np.array([107.5, 107.504, 107.8])
+    lats = np.array([48.5, 48.5, 48.5])
+    times = np.array([0.0, 7200.0, 3600.0])
+    keys, sizes = fire_alerts.cluster(lons, lats, times, np.array([True, True, True]))
+    assert keys[0] == keys[1] != keys[2]
+    assert list(sizes) == [2, 2, 1]
+    keys, sizes = fire_alerts.cluster(lons, lats, times, np.array([True, False, True]))
+    assert keys[1] == ""
+    assert sizes[1] == 0

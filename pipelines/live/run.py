@@ -2,8 +2,10 @@
 
 * Every ``live.firms_interval_min`` minutes: NASA FIRMS VIIRS NRT detections of NOAA-20 and
   NOAA-21 (``firms_viirs.sources_nrt``; Suomi NPP stopped on 2026-11-02) for the last
-  ``live.firms_days`` days over Mongolia, clipped to the country and flagged ``in_forest`` with
-  the national tree-cover majority rule. Written atomically to ``data/live/fires_nrt.csv``;
+  ``live.firms_days`` days over Mongolia, clipped to the country, classified by
+  ``pipelines.ingest.fire_alerts`` (forest / near forest / non-forest / static heat source;
+  ``in_forest`` = forest alert) and clustered into fire events. Written atomically to
+  ``data/live/fires_nrt.csv``;
   the backend worker upserts it into ``fire_event`` (``apps.fires.live``). FIRMS publishes NRT
   detections about 3 hours after the satellite overpass; two NRT requests per run stay far
   below 5,000 transactions per 10 minutes.
@@ -36,10 +38,10 @@ from typing import Any
 import numpy as np
 
 from pipelines.common.config import data_dir, load_config, load_datasets
+from pipelines.ingest.fire_alerts import annotate
 from pipelines.ingest.firms import (
     OUT_FIELDS,
     fetch_window,
-    forest_at,
     in_country,
     national_bbox,
 )
@@ -97,12 +99,12 @@ def nrt_rows(key: str, today: date, days: int) -> list[dict[str, str]]:
     return in_country(uniq)
 
 
-def table(rows: list[dict[str, str]], forest: np.ndarray) -> str:
+def table(rows: list[dict[str, str]], alerts: dict[str, np.ndarray]) -> str:
     """CSV text in the ``firms_*.csv`` layout read by the backend loaders."""
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=OUT_FIELDS)
     writer.writeheader()
-    for r, f in zip(rows, forest, strict=True):
+    for i, r in enumerate(rows):
         writer.writerow(
             {
                 "source": r["source"],
@@ -113,7 +115,11 @@ def table(rows: list[dict[str, str]], forest: np.ndarray) -> str:
                 "confidence": r["confidence"],
                 "frp": r["frp"],
                 "daynight": r["daynight"],
-                "in_forest": int(f),
+                "in_forest": int(alerts["in_forest"][i]),
+                "alert_class": alerts["alert_class"][i],
+                "static_reason": alerts["static_reason"][i],
+                "event_key": alerts["event_key"][i],
+                "event_pixels": int(alerts["event_pixels"][i]),
             }
         )
     return buf.getvalue()
@@ -146,15 +152,15 @@ def update_firms() -> dict[str, Any]:
         return state
     try:
         rows = nrt_rows(key, datetime.now(UTC).date(), int(cfg["firms_days"]))
-        lons = np.array([float(r["longitude"]) for r in rows])
-        lats = np.array([float(r["latitude"]) for r in rows])
-        forest = forest_at(lons, lats)
-        _write_atomic(live_dir() / "fires_nrt.csv", table(rows, forest))
+        alerts = annotate(rows)
+        _write_atomic(live_dir() / "fires_nrt.csv", table(rows, alerts))
+        classes = alerts["alert_class"]
         state.update(
             {
                 "ok": True,
                 "rows": len(rows),
-                "in_forest": int(forest.sum()),
+                "in_forest": int(np.sum(alerts["in_forest"])),
+                "static": int(np.sum(classes == "static")),
                 "newest_acquisition": newest(rows),
                 "error": None,
             }

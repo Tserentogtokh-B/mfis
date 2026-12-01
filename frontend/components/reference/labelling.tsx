@@ -348,7 +348,7 @@ export function Labelling() {
   const setId: SetId = isSetId(storedSet) && loadedSets.some((s) => s.id === storedSet)
     ? storedSet
     : ((loadedSets[0]?.id as SetId | undefined) ?? "m01");
-  const basemap: ReferenceBasemap = basemapChoice ?? (setId === "m01" ? "s2" : "osm");
+  const basemap: ReferenceBasemap = basemapChoice ?? (setId === "m01" ? "s2" : "imagery");
 
   const queryKey = useMemo(() => ["reference", setId, interpreter] as const, [setId, interpreter]);
   const set = useQuery({
@@ -517,6 +517,7 @@ export function Labelling() {
                 className="bg-card/95 shadow-sm"
                 aria-label={t("basemap")}
               >
+                <ToggleGroupItem value="imagery">{t("basemapImagery")}</ToggleGroupItem>
                 <ToggleGroupItem value="s2" disabled={!truecolor}>
                   {t("basemapS2")}
                 </ToggleGroupItem>

@@ -63,6 +63,11 @@ OUT_FIELDS = [
     "frp",
     "daynight",
     "in_forest",
+    # plan 2026-12-01 #2 (pipelines/ingest/fire_alerts.py): forest-only alerts and events
+    "alert_class",
+    "static_reason",
+    "event_key",
+    "event_pixels",
 ]
 
 
@@ -338,8 +343,19 @@ def collect(
     return uniq
 
 
-def write_table(rows: list[dict[str, str]], out_path: Path, forest: np.ndarray | None) -> None:
-    """Write the detection table (``in_forest`` empty when ``forest`` is None)."""
+def write_table(
+    rows: list[dict[str, str]],
+    out_path: Path,
+    forest: np.ndarray | None,
+    alerts: dict[str, np.ndarray] | None = None,
+) -> None:
+    """Write the detection table (``in_forest`` empty when ``forest`` is None).
+
+    ``alerts`` (``fire_alerts.annotate``) adds the alert class, static reason and event; its
+    ``in_forest`` (forest and not a static source) then replaces ``forest``.
+    """
+    if alerts is not None:
+        forest = alerts["in_forest"]
     with out_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
         writer.writeheader()
@@ -355,6 +371,14 @@ def write_table(rows: list[dict[str, str]], out_path: Path, forest: np.ndarray |
                     "frp": r["frp"],
                     "daynight": r["daynight"],
                     "in_forest": "" if forest is None else int(forest[i]),
+                    **(
+                        {
+                            k: alerts[k][i]
+                            for k in ("alert_class", "static_reason", "event_key", "event_pixels")
+                        }
+                        if alerts is not None
+                        else {}
+                    ),
                 }
             )
 
@@ -365,8 +389,21 @@ def main() -> None:
     parser.add_argument(
         "--region", choices=["m03", "national"], help="module 03 training region or Mongolia"
     )
+    parser.add_argument(
+        "--reclassify",
+        action="store_true",
+        help="rewrite the national and pilot tables with the alert fields (no download)",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if args.reclassify:
+        from pipelines.ingest.fire_alerts import reclassify
+
+        for name in ("firms_national.csv", "firms_aoi.csv"):
+            path = reference_dir() / "firms" / name
+            if path.exists():
+                print(name, reclassify(path))
+        return
     key = os.environ.get("FIRMS_MAP_KEY", "").strip()
     if not key:
         msg = "FIRMS_MAP_KEY is empty (docs/setup_access.md)"
@@ -381,10 +418,13 @@ def main() -> None:
         rows = in_country(collect(key, bbox_t, cache, first, today))
         lons = np.array([float(r["longitude"]) for r in rows])
         lats = np.array([float(r["latitude"]) for r in rows])
-        forest = forest_at(lons, lats)
+        from pipelines.ingest.fire_alerts import annotate
+
+        alerts = annotate(rows)
         out_path = reference_dir() / "firms" / "firms_national.csv"
-        write_table(rows, out_path, forest)
-        print(f"wrote {out_path}: {len(rows)} detections, {int(forest.sum())} in forest")
+        write_table(rows, out_path, None, alerts)
+        n_forest = int(np.sum(alerts["in_forest"]))
+        print(f"wrote {out_path}: {len(rows)} detections, {n_forest} forest alerts")
         return
     if args.region == "m03":
         minx, miny, maxx, maxy = load_training_region().bounds

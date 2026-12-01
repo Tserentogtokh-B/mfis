@@ -17,7 +17,13 @@ class FireEvent(models.Model):
     acq_datetime = models.DateTimeField(db_index=True)
     confidence = models.CharField(max_length=1, choices=Confidence.choices)
     frp = models.FloatField(null=True, blank=True)  # fire radiative power, MW
+    # Forest alert (pipelines/ingest/fire_alerts.py): forest map and not a static heat source.
     in_forest = models.BooleanField(default=False, db_index=True)
+    # forest | near_forest | non_forest | static ("" for rows loaded before 2026-12-01)
+    alert_class = models.CharField(max_length=12, blank=True, default="", db_index=True)
+    static_reason = models.CharField(max_length=16, blank=True, default="")
+    event_key = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    event_pixels = models.PositiveIntegerField(default=0)
     geom = models.PointField(srid=4326)
 
     class Meta:

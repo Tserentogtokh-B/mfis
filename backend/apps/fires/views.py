@@ -66,7 +66,8 @@ class FireSummaryView(APIView):
                 "first": span["first"],
                 "last": span["last"],
                 "in_forest_method": (
-                    "ESA WorldCover 2021 tree cover >= 50 % of the 375 m VIIRS footprint"
+                    "ESA WorldCover 2021 tree cover >= 50 % of the 375 m VIIRS footprint, "
+                    "outside static heat-source cells (VIIRS type 2 / recurrent, 2012-2026)"
                 ),
             }
         )
@@ -76,11 +77,16 @@ class FireLiveView(APIView):
     """``GET /fires/live?hours=`` — recent detections (GeoJSON) for the live map layer."""
 
     @extend_schema(
-        parameters=[OpenApiParameter("hours", int, description="1-336, default 168")],
+        parameters=[
+            OpenApiParameter("hours", int, description="1-336, default 168"),
+            OpenApiParameter(
+                "all", bool, description="also non-forest and static detections (default: forest)"
+            ),
+        ],
         responses={200: dict},
     )
     def get(self, request: Request) -> Response:
-        """Detections of the last ``hours`` hours, newest first (max 5,000)."""
+        """Forest fire alerts (or all detections) of the last ``hours`` hours, newest first."""
         try:
             hours = int(request.query_params.get("hours", "168"))
         except ValueError as exc:
@@ -88,6 +94,10 @@ class FireLiveView(APIView):
         hours = min(max(hours, 1), MAX_LIVE_HOURS)
         now = timezone.now()
         qs = FireEvent.objects.filter(acq_datetime__gte=now - timedelta(hours=hours))
+        if request.query_params.get("all") not in {"1", "true"}:
+            # Plan 2026-12-01 #2 (FSI FAST): only detections in the forest map that are not
+            # static heat sources (mines, power plants) reach the map by default.
+            qs = qs.filter(in_forest=True)
         features = [
             {
                 "type": "Feature",
@@ -99,6 +109,10 @@ class FireLiveView(APIView):
                     "confidence": e.confidence,
                     "frp": e.frp,
                     "in_forest": e.in_forest,
+                    "alert_class": e.alert_class,
+                    "static_reason": e.static_reason,
+                    "event_key": e.event_key,
+                    "event_pixels": e.event_pixels,
                     "age_h": round((now - e.acq_datetime).total_seconds() / 3600, 1),
                 },
             }
@@ -121,13 +135,17 @@ class FireStatusView(APIView):
             day_forest=Count("id", filter=Q(acq_datetime__gte=day, in_forest=True)),
             week=Count("id", filter=Q(acq_datetime__gte=week)),
             week_forest=Count("id", filter=Q(acq_datetime__gte=week, in_forest=True)),
+            week_static=Count("id", filter=Q(acq_datetime__gte=week, alert_class="static")),
         )
         status = read_status()
         return Response(
             {
                 "now": now.isoformat(),
                 "latest_detection": counts["last"],
-                "counts": {k: counts[k] for k in ("day", "day_forest", "week", "week_forest")},
+                "counts": {
+                    k: counts[k]
+                    for k in ("day", "day_forest", "week", "week_forest", "week_static")
+                },
                 "firms": status.get("firms"),
                 "fwi": status.get("fwi"),
             }

@@ -33,6 +33,21 @@ def test_fwi_due_once_per_day_after_hour() -> None:
 def test_newest_and_table() -> None:
     later = {**ROW, "acq_time": "1830"}
     assert newest([ROW, later]) == {"VIIRS_NOAA20_NRT": "2026-11-28T18:30:00+00:00"}
-    rows = list(csv.DictReader(io.StringIO(table([ROW], np.array([True])))))
+    rows = list(
+        csv.DictReader(
+            io.StringIO(
+                table(
+                    [ROW],
+                    {
+                        "in_forest": np.array([1]),
+                        "alert_class": np.array(["forest"]),
+                        "static_reason": np.array([""]),
+                        "event_key": np.array(["k"]),
+                        "event_pixels": np.array([1]),
+                    },
+                )
+            )
+        )
+    )
     assert rows[0]["acq_time"] == "0512"
     assert rows[0]["in_forest"] == "1"
