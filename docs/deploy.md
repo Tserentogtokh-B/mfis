@@ -96,3 +96,27 @@ dc exec backend python manage.py load_fires   # түймрийн хүснэгт�
 
 - **Тэмдэглэх хуудас** (`/mn/reference`) нэвтрэлтгүй. Олон нийтэд нээхээс өмнө хаана, эсвэл зөвхөн багийнхандаа холбоос өгнө.
 - Oracle идэвхгүй (CPU < 20%) «Always Free» VM-ийг 7 хоногийн дараа зогсоож болзошгүй. Ачаалал бага бол Oracle-ийн мэдэгдлийг шалгана.
+
+## 5. Одоогийн сервер (2026-12-01): Azure for Students
+
+- **Хаяг:** <https://4-194-28-157.sslip.io/mn>.
+  - VM `mfis-vm`, resource group `mfis-rg`.
+  - Standard_B2s_v2 (2 vCPU, 8 GB + 4 GB swap), southeastasia.
+- **SSH:** энэ компьютерийн `~/.ssh/id_ed25519`-аар `ssh azureuser@4.194.28.157`.
+- **Код:** GitHub-аас биш, серверийн `~/mfis.git` repo-оос татна. Энэ компьютерт `azure` нэртэй remote нэмэгдсэн.
+- **Шинэчлэх (redeploy):** өөрийн компьютерээс Git Bash-аар:
+
+  ```bash
+  git push origin main && git push azure main
+  ssh azureuser@4.194.28.157 'cd ~/project2 && bash scripts/deploy.sh'
+  ```
+
+- **Өгөгдөл шинэчлэх:** өөрийн компьютерээс:
+
+  ```bash
+  scripts/sync_data.sh azureuser@4.194.28.157 ~/project2
+  ```
+
+  `sync_data.sh` нь WorldCover, Hansen, ERA5 зэрэг pipeline-ийн түүхий файлыг ч хуулна (~7 GB). Зөвхөн вэбд хэрэгтэйг (~2.8 GB) хуулахыг хүсвэл тэдгээрийг `--exclude`-д нэмнэ.
+- **Кредит хэмнэх:** ашиглахгүй үедээ Portal → `mfis-vm` → **Stop**. Дахин асаахад IP өөрчлөгдөж болно.
+  - Тэгвэл `.env`-ийн `MFIS_DOMAIN`, `CORS_ALLOWED_ORIGINS`-ийг шинэ IP-ээр засаад `scripts/deploy.sh` ажиллуулна. Frontend дахин build хийгдэнэ.
