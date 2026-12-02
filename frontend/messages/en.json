@@ -169,7 +169,7 @@
       "new": "Last 24 hours",
       "recent": "1–7 days ago"
     },
-    "liveNote": "NASA FIRMS VIIRS NRT (NOAA-20/21), refreshed every 15 min; available ~3 h after the overpass."
+    "liveNote": "Only alerts inside the satellite-mapped forest (static heat sources such as mines and power plants removed). NASA FIRMS VIIRS NRT (NOAA-20/21), every 15 min; ~3 h after the overpass."
   },
   "modules": {
     "m01": {
@@ -495,7 +495,7 @@
     "hoursAgo": "{n} h ago",
     "stale": "Live feed delayed",
     "offline": "Live feed offline",
-    "day": "{n} detections in 24 h",
+    "day": "{n} forest alerts in 24 h",
     "tooltip": "NASA FIRMS VIIRS NRT, all of Mongolia. Latest detection: {latest}. {day} in 24 h ({dayForest} in forest), {week} in 7 days ({weekForest} in forest).",
     "popupTitle": "Active fire",
     "popupTime": "Detected",
@@ -576,7 +576,7 @@
       "kicker": "Live fires",
       "title": "{n} fires detected in the last 7 days",
       "titleNone": "No fires detected in the last 7 days",
-      "body": "NASA FIRMS VIIRS (NOAA-20, NOAA-21) refreshes every 15 minutes across Mongolia. {day} detections in the last 24 hours; {forest} in forest this week.",
+      "body": "NASA FIRMS VIIRS (NOAA-20, NOAA-21) updates across Mongolia every 15 minutes. Forest alerts, mines and power plants removed: {day} in the last 24 hours, {forest} in 7 days.",
       "updated": "Latest detection: {time}",
       "map": "Fire detections of the last 7 days on an outline of Mongolia",
       "legendForest": "In forest",

@@ -298,7 +298,7 @@ def _open_out(path: Path, width: int, height: int, transform: Affine, name: str)
     return dst
 
 
-def to_cog(src: Path, dest: Path, resampling: Literal["nearest", "average"]) -> Path:
+def to_cog(src: Path, dest: Path, resampling: Literal["nearest", "average", "max"]) -> Path:
     """Convert a tiled GeoTIFF on disk to a validated COG (temp files, not RAM)."""
     profile = dict(cog_profiles.get("deflate"))  # type: ignore[no-untyped-call]
     profile.update({"blockxsize": 512, "blockysize": 512, "BIGTIFF": "IF_SAFER"})

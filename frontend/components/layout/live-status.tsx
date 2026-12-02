@@ -78,7 +78,7 @@ export function LiveStatus({ className }: { className?: string }) {
           </span>
           {counts && (
             <span className="hidden text-white/70 tabular-nums 2xl:inline">
-              · {t("day", { n: formatNumber(counts.day, locale) })}
+              · {t("day", { n: formatNumber(counts.day_forest, locale) })}
             </span>
           )}
         </span>

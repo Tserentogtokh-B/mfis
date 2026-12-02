@@ -31,12 +31,17 @@ from pipelines.layers.national import to_cog
 
 log = logging.getLogger("mask_cogs")
 
-# COG path -> (polygon, overview resampling)
-TARGETS: dict[str, tuple[Literal["country", "pilot"], Literal["nearest", "average"]]] = {
-    "national/burn_year_gabam_2001_2021.tif": ("country", "nearest"),
-    "national/canopy_height_eth_2020.tif": ("country", "average"),
-    "national/biomass_cci_v6_2022.tif": ("country", "average"),
-    "m01/s2_truecolor_summer_2025.tif": ("pilot", "average"),
+Resampling = Literal["nearest", "average", "max"]
+
+# COG path -> (polygon, overview resampling, fill value outside; None = the COG's nodata).
+# Burn year: "max" overviews keep small, sparse burns visible when zoomed out (nearest dropped
+# them). Canopy height: the map draws 0 transparent (legend display_nodata), so the outside is
+# 0, not the file's 255 (which TiTiler would paint in the top colour).
+TARGETS: dict[str, tuple[Literal["country", "pilot"], Resampling, int | None]] = {
+    "national/burn_year_gabam_2001_2021.tif": ("country", "max", None),
+    "national/canopy_height_eth_2020.tif": ("country", "average", 0),
+    "national/biomass_cci_v6_2022.tif": ("country", "average", None),
+    "m01/s2_truecolor_summer_2025.tif": ("pilot", "average", None),
 }
 
 
@@ -53,7 +58,9 @@ def polygon(kind: str) -> BaseGeometry:
     )
 
 
-def mask_cog(path: Path, geom4326: BaseGeometry, resampling: Literal["nearest", "average"]) -> int:
+def mask_cog(
+    path: Path, geom4326: BaseGeometry, resampling: Resampling, fill: int | None = None
+) -> int:
     """Set cells outside ``geom4326`` to nodata and rewrite the COG; returns cells masked."""
     tmp = path.with_suffix(".masked.tif")
     masked = 0
@@ -85,7 +92,7 @@ def mask_cog(path: Path, geom4326: BaseGeometry, resampling: Literal["nearest", 
                         [mapping(part)], out_shape=data.shape[1:], transform=wt, invert=True
                     )
                 masked += int((~inside).sum())
-                data[:, ~inside] = nodata
+                data[:, ~inside] = nodata if fill is None else fill
                 dst.write(data, window=win)
             dst.update_tags(**src.tags())
             dst.descriptions = src.descriptions
@@ -97,12 +104,12 @@ def mask_cog(path: Path, geom4326: BaseGeometry, resampling: Literal["nearest", 
 def main() -> None:
     """Mask every target COG that exists."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    for rel, (kind, resampling) in TARGETS.items():
+    for rel, (kind, resampling, fill) in TARGETS.items():
         path = cog_dir() / rel
         if not path.exists():
             log.info("skip %s (missing)", rel)
             continue
-        n = mask_cog(path, polygon(kind), resampling)
+        n = mask_cog(path, polygon(kind), resampling, fill)
         print(f"{rel}: masked {n} cells outside the {kind}")
 
 

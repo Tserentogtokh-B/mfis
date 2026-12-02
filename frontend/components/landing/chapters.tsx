@@ -321,7 +321,7 @@ export function FiresChapter({ data }: { data: NationalStats }) {
           {counts && (
             <p>
               {t("fires.body", {
-                day: formatNumber(counts.day, locale),
+                day: formatNumber(counts.day_forest, locale),
                 forest: formatNumber(counts.week_forest, locale),
               })}
             </p>

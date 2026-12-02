@@ -57,7 +57,7 @@ export function LiveFiresDetail() {
             <span className="relative size-2.5 rounded-full ring-1 ring-white" style={{ background: LIVE_FIRE.fresh }} />
           </span>
           <span className="flex-1">{t("legend.live.new")}</span>
-          {counts && <span className="text-muted-foreground">{formatNumber(counts.day, locale)}</span>}
+          {counts && <span className="text-muted-foreground">{formatNumber(counts.day_forest, locale)}</span>}
         </li>
         <li className="flex items-center gap-2 tabular-nums">
           <span className="flex size-3 items-center justify-center" aria-hidden>
@@ -65,7 +65,7 @@ export function LiveFiresDetail() {
           </span>
           <span className="flex-1">{t("legend.live.recent")}</span>
           {counts && (
-            <span className="text-muted-foreground">{formatNumber(counts.week - counts.day, locale)}</span>
+            <span className="text-muted-foreground">{formatNumber(counts.week_forest - counts.day_forest, locale)}</span>
           )}
         </li>
       </ul>
