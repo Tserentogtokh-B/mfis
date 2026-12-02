@@ -27,6 +27,13 @@ services:
       DJANGO_ALLOWED_HOSTS: ${MFIS_DOMAIN},backend,localhost,127.0.0.1
       CORS_ALLOWED_ORIGINS: https://${MFIS_DOMAIN}
       DJANGO_CSRF_TRUSTED_ORIGINS: https://${MFIS_DOMAIN}
+      REFERENCE_LABELLING: ${REFERENCE_LABELLING:-0}
+
+  martin:
+    # Serve under /martin so TileJSON tile URLs carry the prefix behind Caddy.
+    command: ["--config", "/config/martin.yaml", "--route-prefix", "/martin"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/martin/health"]
 
   worker:
     environment:
@@ -41,6 +48,7 @@ services:
         NEXT_PUBLIC_API_URL: https://${MFIS_DOMAIN}/api/v1
         NEXT_PUBLIC_TITILER_URL: https://${MFIS_DOMAIN}
         NEXT_PUBLIC_MARTIN_URL: https://${MFIS_DOMAIN}/martin
+        NEXT_PUBLIC_REFERENCE_ENABLED: ${REFERENCE_LABELLING:-0}
     image: mfis-frontend:prod
     environment:
       NEXT_TELEMETRY_DISABLED: "1"

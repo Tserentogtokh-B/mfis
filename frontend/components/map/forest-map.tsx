@@ -22,6 +22,7 @@ import { create } from "zustand";
 import { BrandMark } from "@/components/brand";
 import { DrawControl } from "@/components/map/draw-control";
 import { LiveFires } from "@/components/map/live-fires";
+import { PixelProbe } from "@/components/map/pixel-probe";
 import { ANCHORS, RasterLayers } from "@/components/map/raster-layers";
 import { TERRAIN_SLUG, useCogBounds, useTerrain } from "@/components/map/terrain";
 import { BASE_LAYERS } from "@/components/panels/layer-panel";
@@ -193,8 +194,11 @@ export default function ForestMap() {
     }
   }, []);
 
+  const [probe, setProbe] = useState<{ x: number; y: number; lon: number; lat: number } | null>(null);
+
   const onMouseMove = useCallback(
     (e: MapLayerMouseEvent) => {
+      setProbe({ x: e.point.x, y: e.point.y, lon: e.lngLat.lng, lat: e.lngLat.lat });
       const f = e.features?.[0];
       const canvas = mapRef.current?.getMap().getCanvas();
       if (!f || f.id === undefined) {
@@ -216,6 +220,7 @@ export default function ForestMap() {
   );
 
   const onMouseLeave = useCallback(() => {
+    setProbe(null);
     setHoverState(null);
     useHover.setState(null, true);
   }, [setHoverState]);
@@ -299,6 +304,7 @@ export default function ForestMap() {
 
   return (
     <div className="bg-map-surface relative h-full w-full" role="region" aria-label={t("map.label")}>
+      <PixelProbe layers={dataLayers} point={probe} />
       <MapGL
         ref={mapRef}
         mapLib={maplibregl}

@@ -170,6 +170,8 @@ CELERY_BEAT_SCHEDULE = {
 # ------------------------------------------------------------------ MFIS
 MFIS_VERSION = env("MFIS_VERSION", "0.1.0")
 MFIS_GIT_COMMIT = env("MFIS_GIT_COMMIT", "dev")
+# Reference labelling has no login: off ("0") on the public deployment (docs/deploy.md).
+REFERENCE_LABELLING = env("REFERENCE_LABELLING", "1") == "1"
 MFIS_DATA_DIR = Path(env("MFIS_DATA_DIR", str(REPO_DIR / "data")))
 MFIS_CONFIG_DIR = Path(env("MFIS_CONFIG_DIR", str(REPO_DIR / "pipelines" / "config")))
 # TiTiler as seen from the backend container (zonal statistics, apps/layers/zonal.py).

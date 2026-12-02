@@ -1,5 +1,7 @@
 "use client";
 
+import { REFERENCE_ENABLED } from "@/lib/config";
+
 import { Globe, Laptop, Menu, Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
@@ -40,7 +42,7 @@ const NAV: { key: NavKey; href: string }[] = [
   { key: "reference", href: "/reference" },
   { key: "sources", href: "/sources" },
   { key: "glossary", href: "/glossary" },
-];
+].filter((n) => REFERENCE_ENABLED || n.key !== "reference") as { key: NavKey; href: string }[];
 
 /** Pill-shaped control on the navy header (white text, subtle hover). */
 export const navControl =

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
-import { API_URL } from "@/lib/config";
+import { API_URL, REFERENCE_ENABLED } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 const API_DOCS = API_URL.replace(/\/api\/v1\/?$/, "/api/docs/");
@@ -21,9 +21,11 @@ export function FooterLinks({ className }: { className?: string }) {
         <Link href="/glossary" className="hover:text-foreground underline-offset-4 hover:underline">
           {t("glossary")}
         </Link>
-        <Link href="/reference" className="hover:text-foreground underline-offset-4 hover:underline">
-          {t("reference")}
-        </Link>
+        {REFERENCE_ENABLED && (
+          <Link href="/reference" className="hover:text-foreground underline-offset-4 hover:underline">
+            {t("reference")}
+          </Link>
+        )}
         <a
           href={API_DOCS}
           target="_blank"

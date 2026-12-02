@@ -27,5 +27,8 @@ export const DEFAULT_YEAR = 2025;
 /** Refresh of the near-real-time fire feed in the browser (the server refreshes every 15 min). */
 export const LIVE_REFRESH_MS = 60_000;
 
+/** Reference labelling is an internal team tool without login: off on the public deployment. */
+export const REFERENCE_ENABLED = process.env.NEXT_PUBLIC_REFERENCE_ENABLED !== "0";
+
 /** Largest drawn AOI (km²); mirrors `aoi.max_area_km2` in pipelines/config/mfis.yaml (API-enforced). */
 export const AOI_MAX_KM2 = 15_000;

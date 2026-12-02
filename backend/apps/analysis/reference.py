@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Count
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -48,6 +49,11 @@ class LabelInputSerializer(serializers.Serializer[dict[str, Any]]):
     )
     imagery = serializers.CharField(max_length=120, allow_blank=True, required=False)
     notes = serializers.CharField(max_length=500, allow_blank=True, required=False)
+
+
+def _writable() -> None:
+    if not getattr(settings, "REFERENCE_LABELLING", True):
+        raise DomainError("reference_read_only", "Reference labelling is disabled here.")
 
 
 def _interpreter(value: str | None) -> str:
@@ -179,6 +185,7 @@ class ReferenceLabelView(APIView):
     @extend_schema(request=LabelInputSerializer, responses={200: dict})
     def put(self, request: Request, sample_set: str, sample_id: str, interpreter: str) -> Response:
         """Create or replace one interpreter's answer."""
+        _writable()
         who = _interpreter(interpreter)
         s = get_set(sample_set)
         sample = get_object_or_404(ReferenceSample, sample_set=s.id, sample_id=sample_id)
@@ -208,6 +215,7 @@ class ReferenceLabelView(APIView):
         self, request: Request, sample_set: str, sample_id: str, interpreter: str
     ) -> Response:
         """Clear one interpreter's answer (undo)."""
+        _writable()
         who = _interpreter(interpreter)
         s = get_set(sample_set)
         sample = get_object_or_404(ReferenceSample, sample_set=s.id, sample_id=sample_id)
