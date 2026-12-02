@@ -31,14 +31,16 @@ from pipelines.layers.national import to_cog
 
 log = logging.getLogger("mask_cogs")
 
-Resampling = Literal["nearest", "average", "max"]
+Resampling = Literal["nearest", "average"]
 
 # COG path -> (polygon, overview resampling, fill value outside; None = the COG's nodata).
-# Burn year: "max" overviews keep small, sparse burns visible when zoomed out (nearest dropped
-# them). Canopy height: the map draws 0 transparent (legend display_nodata), so the outside is
-# 0, not the file's 255 (which TiTiler would paint in the top colour).
+# Burn year: nodata is 0, so "average" overviews average only burned cells and keep small,
+# sparse burns visible when zoomed out (nearest dropped them; the year shown zoomed out is the
+# mean burn year of the block, exact at full resolution). Canopy height: the map draws 0
+# transparent (legend display_nodata), so the outside is 0, not the file's 255 (which TiTiler
+# would paint in the top colour).
 TARGETS: dict[str, tuple[Literal["country", "pilot"], Resampling, int | None]] = {
-    "national/burn_year_gabam_2001_2021.tif": ("country", "max", None),
+    "national/burn_year_gabam_2001_2021.tif": ("country", "average", None),
     "national/canopy_height_eth_2020.tif": ("country", "average", 0),
     "national/biomass_cci_v6_2022.tif": ("country", "average", None),
     "m01/s2_truecolor_summer_2025.tif": ("pilot", "average", None),
@@ -102,9 +104,17 @@ def mask_cog(
 
 
 def main() -> None:
-    """Mask every target COG that exists."""
+    """Mask every target COG that exists (or only those whose path contains a --only term)."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Mask display COGs outside Mongolia / pilot")
+    parser.add_argument("--only", default="", help="comma-separated path fragments")
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    terms = [t for t in args.only.split(",") if t]
     for rel, (kind, resampling, fill) in TARGETS.items():
+        if terms and not any(t in rel for t in terms):
+            continue
         path = cog_dir() / rel
         if not path.exists():
             log.info("skip %s (missing)", rel)
