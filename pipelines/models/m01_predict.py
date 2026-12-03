@@ -127,6 +127,14 @@ def profile_one_chunk(image: ee.Image, grid: Grid, bands: list[str]) -> None:
     print(f"chunks in full map: {len(windows)} ({grid.width}x{grid.height} px)")
 
 
+def v2_feature_parts(region: ee.Geometry, year: int) -> list[tuple[ee.Image, list[str]]]:
+    """Source images and band order of the two cached stacks used for the v2 map."""
+    s2 = s2_feature_image(region, year).addBands(n_obs_min(region, year)).clip(region)
+    emb_year = int(load_config()["m01_mapping"]["embedding_year"])
+    emb = embedding_image(region, emb_year).clip(region)
+    return [(s2, [*s2_feature_names(), "n_obs_min"]), (emb, EMBEDDING_BANDS)]
+
+
 def main() -> None:
     """Predict the forest map for ``m01_mapping.feature_year`` and register the layer."""
     parser = argparse.ArgumentParser(description="Module 01 forest map prediction")
@@ -160,16 +168,13 @@ def main() -> None:
         # fetched (§11). Chunks arrive as [43 S2, n_obs, 64 embedding]; the model wants
         # [43 S2, 64 embedding] with n_obs last.
         n_s2 = len(s2_feature_names())
-        s2_part = s2_feature_image(region, year).addBands(n_obs_min(region, year)).clip(region)
-        emb_year = int(mcfg["embedding_year"])
-        emb_part = embedding_image(region, emb_year).clip(region)
 
         def encode_v2(arr: np.ndarray) -> np.ndarray:
             order = [*range(n_s2), *range(n_s2 + 1, arr.shape[0]), n_s2]
             return encode(arr[order])
 
         out = download_stacked(
-            [(s2_part, [*s2_feature_names(), "n_obs_min"]), (emb_part, EMBEDDING_BANDS)],
+            v2_feature_parts(region, year),
             grid,
             dtype="uint8",
             nodata=FETCH_NODATA,

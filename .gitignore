@@ -7,6 +7,9 @@ data/**
 !data/aoi/pilot_candidates.csv
 !data/aoi/README.md
 !data/README.md
+!data/training/
+!data/training/m01/
+!data/training/m01/khentii_2025.csv
 
 # --- secrets ---
 .secrets/
