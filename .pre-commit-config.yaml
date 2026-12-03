@@ -5,6 +5,11 @@ repos:
     hooks:
       - id: end-of-file-fixer
       - id: check-yaml
+        exclude: ^docker-compose\.prod\.yml$
+      - id: check-yaml
+        name: check production Compose YAML syntax (supports !reset)
+        files: ^docker-compose\.prod\.yml$
+        args: [--unsafe]  # Parse the YAML syntax without constructing the Compose-specific tag.
       - id: check-json
         exclude: ^frontend/tsconfig\.json$
       - id: check-added-large-files
