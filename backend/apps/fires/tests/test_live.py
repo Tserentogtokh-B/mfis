@@ -83,5 +83,5 @@ def test_recent_fire_metric_in_summary(api: APIClient, tmp_path: Path) -> None:
         if m["module"] == "m03"
     )
     recent = next(m for m in m03["metrics"] if m["key"] == "recent_fire_detections")
-    assert recent["value"] == 2
+    assert recent["value"] == recent["forest"] == 1
     assert "ойд 1" in recent["explanation_mn"]

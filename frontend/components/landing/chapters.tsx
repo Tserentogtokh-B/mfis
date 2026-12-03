@@ -305,15 +305,21 @@ export function FiresChapter({ data }: { data: NationalStats }) {
     const proj = fitProjection(polygons, 800);
     return { projection: proj, path: outlinePath(polygons, proj) };
   }, [outline]);
-  const counts = status.data?.counts;
-  const week = counts?.week ?? 0;
+  const feed = status.data?.firms;
+  const age = feed?.fetched_at && status.data
+    ? Date.parse(status.data.now) - Date.parse(feed.fetched_at)
+    : NaN;
+  const counts = !status.isError && feed?.ok && age >= 0 && age <= 45 * 60_000
+    ? status.data?.counts
+    : undefined;
+  const forestWeek = counts && formatNumber(counts.week_forest, locale);
   const features = fires.data?.features ?? [];
   return (
     <Chapter id="fires">
       <ChapterLabel n={3} label={t("fires.kicker")} />
       <RevealText
-        text={week > 0 ? t("fires.title", { n: formatNumber(week, locale) }) : t("fires.titleNone")}
-        emphasis={week > 0 ? [formatNumber(week, locale)] : []}
+        text={counts ? t("fires.title", { n: counts.week_forest }) : t("fires.unavailable")}
+        emphasis={forestWeek ? [forestWeek] : []}
         className="font-display mt-10 max-w-4xl text-4xl leading-[1.05] font-light tracking-tight sm:text-6xl"
       />
       <div className="mt-12 grid items-center gap-12 lg:grid-cols-[1fr_1.7fr]">
@@ -335,7 +341,7 @@ export function FiresChapter({ data }: { data: NationalStats }) {
               {t("fires.updated", { time: formatDateTime(status.data.latest_detection, locale) })}
             </p>
           )}
-          {status.data && <Provenance sources={["firms_viirs"]} asOf={status.data.now} confidence="medium" />}
+          {counts && feed?.fetched_at && <Provenance sources={["firms_viirs"]} asOf={feed.fetched_at} confidence="medium" />}
           <ul className="text-muted-foreground flex gap-5 text-xs">
             <li className="flex items-center gap-2">
               <span className="size-3 rounded-full border-2 border-white" style={{ background: VERMILLION }} aria-hidden />

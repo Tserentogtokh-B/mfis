@@ -151,7 +151,7 @@ def recent_fire_metric(aoi: Aoi) -> dict[str, Any] | None:
         last_en = f" Latest detection: {stamp} (Ulaanbaatar time)."
     return {
         "key": "recent_fire_detections",
-        "value": float(n),
+        "value": float(agg["forest"]),
         "forest": int(agg["forest"]),
         "day": int(agg["day"]),
         "unit": "count",
