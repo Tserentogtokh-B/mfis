@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from celery import shared_task
+from django.core.management import call_command
 
 from apps.aoi.models import Aoi
 from apps.layers.models import Layer
 from apps.layers.zonal import fetch, stat_key, store
+
+
+@shared_task(name="mfis.refresh_weather_layers")
+def refresh_weather_layers() -> None:
+    """Publish the scheduler's latest weather dates and invalidate changed zonal statistics."""
+    call_command("load_layers", weather_only=True)
 
 
 @shared_task(name="mfis.compute_zonal")

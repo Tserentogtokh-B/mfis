@@ -42,7 +42,9 @@ Railway, Vercel-ийн үнэгүй багц (512 MB RAM, байнгын дис�
    FIRMS_MAP_KEY=<таны FIRMS түлхүүр>
    ```
 
-   `.env`-ийг git-д хэзээ ч оруулахгүй (§11). GEE түлхүүр серверт хэрэггүй: GEE pipeline-ийг өөрийн компьютер дээрээ ажиллуулна.
+   `.env`-ийг git-д хэзээ ч оруулахгүй (§11).
+
+   GEE түлхүүр серверт заавал хэрэггүй: түүнгүйгээр FIRMS дохио ажиллаж, өдрийн FWI нь хамгийн сүүлд хуулсан огноогоороо харагдана. FWI-г сервер дээр өөрөө шинэчлүүлэх бол `GEE_PROJECT`-ийг оруулж, scheduler-т Earth Engine-ийн **service account** түлхүүр (`GEE_SERVICE_ACCOUNT`, `GEE_SERVICE_ACCOUNT_KEY_FILE`) өгнө. Хувийн OAuth токен (`earthengine authenticate`) ойролцоогоор 7 хоногийн дараа хүчингүй болдог тул серверт тохиромжгүй. Scheduler шинэ FWI бичсэний дараа worker таван минут тутам `load_layers --weather-only`-оор шинэ огноог нийтэлнэ. [Earth Engine хандалт тохируулах](setup_access.md)
 8. **Өгөгдөл хуулах.** Өөрийн компьютер дээр Git Bash-аар, `gee_cache` гэх мэт pipeline кэшийг хасна:
 
    ```bash

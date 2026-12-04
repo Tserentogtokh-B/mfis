@@ -27,6 +27,7 @@ FIELDS = (
     "palette",
     "legend_json",
 )
+WEATHER_LAYERS = {"fwi-daily", "fwi-latest", "fire-danger-daily"}
 
 
 def _differs(stored: Any, incoming: Any) -> bool:
@@ -44,6 +45,9 @@ class Command(BaseCommand):
         parser.add_argument(
             "--path", type=Path, default=settings.MFIS_DATA_DIR / "cog" / "layers.json"
         )
+        parser.add_argument(
+            "--weather-only", action="store_true", help="Refresh daily FWI products."
+        )
 
     @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
@@ -53,6 +57,9 @@ class Command(BaseCommand):
             self.stdout.write(f"{path} not found; no layers registered")
             return
         records: list[dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))["layers"]
+        weather_only = options["weather_only"]
+        if weather_only:
+            records = [rec for rec in records if rec["slug"] in WEATHER_LAYERS]
         kept: set[int] = set()
         for rec in records:
             cog = settings.MFIS_DATA_DIR / rec["cog_path"].removeprefix("/data/")
@@ -66,17 +73,22 @@ class Command(BaseCommand):
                 "_sha256": rec.get("sha256", ""),
             }
             defaults["extent_name"] = rec.get("extent", "pilot")
-            defaults["extent"] = extent_geometry(str(defaults["extent_name"]))
             old = Layer.objects.filter(slug=rec["slug"], year=rec.get("year")).first()
+            changed = old is not None and any(
+                _differs(getattr(old, k), v) for k, v in defaults.items()
+            )
+            if weather_only and old is not None and not changed:
+                continue
+            defaults["extent"] = extent_geometry(str(defaults["extent_name"]))
             layer, _ = Layer.objects.update_or_create(
                 slug=rec["slug"], year=rec.get("year"), defaults=defaults
-            )
-            changed = old is not None and any(
-                _differs(getattr(old, k), v) for k, v in defaults.items() if k != "extent"
             )
             if changed:
                 layer.zonal_stats.all().delete()  # cached AOI statistics are stale
             kept.add(layer.pk)
+        if weather_only:
+            self.stdout.write(f"refreshed {len(kept)} weather layers")
+            return
         removed, _ = Layer.objects.exclude(pk__in=kept).delete()
         self.stdout.write(
             self.style.SUCCESS(f"registered {len(kept)} layers, removed {removed} stale")

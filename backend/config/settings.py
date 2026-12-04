@@ -165,6 +165,7 @@ CELERY_TIMEZONE = TIME_ZONE
 # Near-real-time fires: load the scheduler's NRT table every 2 minutes (apps.fires.live).
 CELERY_BEAT_SCHEDULE = {
     "load-live-fires": {"task": "mfis.load_live_fires", "schedule": 120.0},
+    "refresh-weather-layers": {"task": "mfis.refresh_weather_layers", "schedule": 300.0},
 }
 
 # ------------------------------------------------------------------ MFIS

@@ -95,3 +95,23 @@ def test_changed_layer_drops_cached_zonal_stats(tmp_path: Path) -> None:
     with override_settings(MFIS_DATA_DIR=tmp_path):  # rebuilt raster: cache dropped
         call_command("load_layers", stdout=StringIO(), stderr=StringIO())
     assert ZonalStat.objects.count() == 0
+
+
+def test_weather_refresh_keeps_other_layers_and_updates_dates(tmp_path: Path) -> None:
+    from apps.layers.tasks import refresh_weather_layers
+
+    folder = tmp_path / "cog"
+    folder.mkdir()
+    (folder / "fwi.tif").write_bytes(b"raster")
+    manifest = folder / "layers.json"
+    weather = _record("fwi-latest", "/data/cog/fwi.tif")
+    other = _record("loss-year", "/data/cog/fwi.tif")
+    manifest.write_text(json.dumps({"layers": [weather, other]}), encoding="utf-8")
+    with override_settings(MFIS_DATA_DIR=tmp_path):
+        call_command("load_layers")
+        weather["legend_json"] = {"date": "2026-11-26"}
+        manifest.write_text(json.dumps({"layers": [weather]}), encoding="utf-8")
+        refresh_weather_layers()
+        refresh_weather_layers()
+    assert Layer.objects.count() == 2
+    assert Layer.objects.get(slug="fwi-latest").legend_json["date"] == "2026-11-26"
