@@ -5,6 +5,10 @@ says where it lives under ``data/reference/`` and which answers it accepts:
 
 * ``m01`` — pilot forest map sample (forest / non-forest / not interpretable);
 * ``m01-national`` — national forest sample for WorldCover and the v3 map (same answers);
+* ``m01-national-resolve`` — the national points where A and B disagreed, decided by the two
+  together (both answers shown; ``pipelines.validation.national_labels``);
+* ``m01-national-train`` — training-only points in the hard strata (``split`` train; never
+  used to score a map; ``national_sample.py --train``);
 * ``m03-fires`` — audit of the forest fire alert rule (DETER-style): burnt forest, fire or
   heat outside forest, industrial / mining / settlement heat source, not interpretable.
 """
@@ -31,6 +35,7 @@ class SampleSet:
     folder: str
     answers: tuple[str, ...]
     tree_cover: bool
+    split: str = "test"
 
     def root(self) -> Path:
         """Folder of the design files (key, sheets, footprints, chips)."""
@@ -46,6 +51,21 @@ def sample_sets() -> dict[str, SampleSet]:
         SampleSet("m01", "m01", f"m01/reference_{pilot_year}", FOREST_ANSWERS, tree_cover=True),
         SampleSet(
             "m01-national", "m01", f"m01/national_{national_year}", FOREST_ANSWERS, tree_cover=True
+        ),
+        SampleSet(
+            "m01-national-resolve",
+            "m01",
+            f"m01/national_{national_year}_resolve",
+            FOREST_ANSWERS,
+            tree_cover=True,
+        ),
+        SampleSet(
+            "m01-national-train",
+            "m01",
+            f"m01/national_{national_year}_train",
+            FOREST_ANSWERS,
+            tree_cover=True,
+            split="train",
         ),
         SampleSet("m03-fires", "m03", "m03/fire_check", FIRE_ANSWERS, tree_cover=False),
     ]

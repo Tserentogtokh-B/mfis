@@ -7,8 +7,11 @@ Stratified estimators (Stehman 2014; Olofsson et al. 2014) on the design of
 * WorldCover (forest = stratum 1): OA = sum_h W_h a_h, UA = p_1, PA = N_1 p_1 / sum_h N_h p_h
   (ratio estimator, Stehman 2014 eq. 28 with the delta-method variance).
 
-``x`` (not interpretable) answers are left out. Interpreter A is the reference; when sheet B
-has answers, their agreement with A is reported.
+``x`` (not interpretable) answers are left out. The reference is the final label of
+``national_labels.final_labels`` (A/B agreement, the pair's joint decision where they
+differed, interpreter A for a dispute not decided yet); the agreement of A and B is reported.
+Confidence is «Өндөр» (``high``) only with two interpreters, no open dispute and agreement
+>= ``HIGH_AGREEMENT``; otherwise ``medium``.
 
 Usage::
 
@@ -23,9 +26,17 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from pipelines.validation.national_labels import final_labels, status_counts
 from pipelines.validation.national_sample import STRATA, out_dir
 
 Z95 = 1.96
+HIGH_AGREEMENT = 0.9  # raw A/B agreement needed for «Өндөр» (kappa reported, not used; §8)
+
+
+def confidence(agree: dict[str, Any], statuses: dict[str, int]) -> str:
+    """``high`` with two interpreters, no open dispute and enough agreement, else ``medium``."""
+    ok = agree.get("n", 0) > 0 and float(agree.get("agreement", 0.0)) >= HIGH_AGREEMENT
+    return "high" if ok and statuses.get("disputed", 0) == 0 else "medium"
 
 
 def _ci(value: float, se: float) -> list[float]:
@@ -90,10 +101,9 @@ def main() -> None:
     """Compile the national estimate and write ``accuracy.json`` next to the sample."""
     root = out_dir()
     design = json.loads((root / "design.json").read_text(encoding="utf-8"))
-    key = pd.read_csv(root / "key.csv")
-    a = pd.read_csv(root / "interpreter_a.csv", dtype={"label": str})
-    b = pd.read_csv(root / "interpreter_b.csv", dtype={"label": str})
-    df = key.merge(a[["sample_id", "label"]], on="sample_id")
+    key = pd.read_csv(root / "key.csv", dtype={"sample_id": str})
+    labels = final_labels(root)
+    df = key.merge(labels, on="sample_id")
     used = df[df["label"].isin(["0", "1"])]
     report = estimate(
         used["stratum"].to_numpy(),
@@ -101,13 +111,18 @@ def main() -> None:
         np.array(design["stratum_cells"], dtype=float),
         float(design["cell_ha"]),
     )
+    agree = agreement(labels.set_index("sample_id")["a"], labels.set_index("sample_id")["b"])
+    statuses = status_counts(labels)
     report |= {
-        "not_interpretable": int((df["label"] == "x").sum()),
-        "interpreter_agreement": agreement(
-            a.set_index("sample_id")["label"], b.set_index("sample_id")["label"]
-        ),
+        "not_interpretable": statuses["unusable"],
+        "label_status": statuses,
+        "interpreter_agreement": agree,
+        "confidence": confidence(agree, statuses),
         "estimator": "Stehman (2014) stratified; strata = WorldCover 2021 share classes",
-        "reference": "interpreter A (visual, Esri World Imagery + Sentinel-2 2025 chips)",
+        "reference": (
+            "final label: A/B agreement, joint decision on disputes, else A "
+            "(visual, Esri World Imagery + Sentinel-2 2025 chips)"
+        ),
     }
     (root / "accuracy.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))

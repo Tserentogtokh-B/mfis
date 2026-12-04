@@ -95,7 +95,7 @@ class Command(BaseCommand):
                         "module": s.module,
                         "sample_set": s.id,
                         "year": year,
-                        "split": ReferenceSample.Split.TEST,
+                        "split": s.split,
                         "block_id": row.get("block_id") or "",
                         "geom": Point(float(row["lon"]), float(row["lat"]), srid=4326),
                         "footprint": Polygon(ring, srid=4326) if ring else None,

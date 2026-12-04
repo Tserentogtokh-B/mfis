@@ -446,6 +446,7 @@
     "setLabel": "Sample set",
     "chipsTitle": "Sentinel-2 imagery (10 m); yellow square = the 30 m point",
     "eventInfo": "Detections: {first} – {last}, {n} points",
+    "resolveInfo": "Interpreter A: {a} · Interpreter B: {b}",
     "chips": {
       "summer": "Summer 2025 (true colour)",
       "autumn": "Autumn 2025 — larch turns yellow, pine and cedar stay green",
@@ -464,6 +465,18 @@
         "name": "National forest sample",
         "question": "Was this yellow 30 × 30 m square forest in 2025?",
         "criteria": "Forest: live tree canopy cover ≥ 10% in a treed patch larger than 0.5 ha (not shrubs or saxaul). Green in summer and yellow in autumn is larch; green in autumn too is pine, cedar or spruce. Burnt or cleared is \"Non-forest\". If unsure open Google Earth; otherwise \"Don't know\".",
+        "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
+      },
+      "m01-national-resolve": {
+        "name": "National sample — joint decision",
+        "question": "A and B disagreed. Decide together: was this 30 × 30 m square forest in 2025?",
+        "criteria": "Both interpreters sit together and compare Esri, Google Earth historical imagery and the autumn chip. Same criteria as the national sample: live tree canopy cover ≥ 10% in a patch larger than 0.5 ha. If you cannot agree choose \"Don't know\": the point leaves the estimate. Save as interpreter A.",
+        "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
+      },
+      "m01-national-train": {
+        "name": "National model training points",
+        "question": "Was this yellow 30 × 30 m square forest in 2025?",
+        "criteria": "Used only to train the model (never to score it); one interpreter is enough. Points concentrate on forest edges, sparse larch and land near forest, where the model errs most. Same criteria as the national sample; if unsure, \"Don't know\".",
         "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
       },
       "m03-fires": {

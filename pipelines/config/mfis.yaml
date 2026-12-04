@@ -82,6 +82,13 @@ national_reference:             # plan 2026-12-01 #1: national forest reference 
   allocation: {forest: 200, mixed: 150, near: 200, far: 50}
   window: 2048
   workers: 4
+  # Training-only labels for the national model (national_sample.py --train; 2026-12-04):
+  # block CV put 47 of its 68 errors in "mixed" and most omitted forest in "near".
+  train:
+    allocation: {mixed: 250, near: 150}
+    oversample: 1.3             # extra draws replace those dropped near reference points
+    min_distance_km: 1          # independence from the reference sample (as the pilot)
+    seed_offset: 1              # random_seed + 1: a different draw from the reference
 
 fire_check:                     # plan 2026-12-01 #1: DETER-style audit of the alert rule
   first_year: 2019              # Sentinel-2 L2A covers Mongolia from late 2018

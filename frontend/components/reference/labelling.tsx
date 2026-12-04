@@ -98,6 +98,10 @@ function isSetId(value: string): value is SetId {
   return (SET_IDS as readonly string[]).includes(value);
 }
 
+function isAnswer(value: unknown, answers: readonly ReferenceAnswer[]): value is ReferenceAnswer {
+  return typeof value === "string" && (answers as readonly string[]).includes(value);
+}
+
 /** Sentinel-2 chips of a sample with the footprint marked in the middle. */
 function Chips({ sample, setId }: { sample: ReferenceSample; setId: SetId }) {
   const t = useTranslations("reference");
@@ -202,6 +206,9 @@ function SamplePanel({
   const first = sample.info.first;
   const last = sample.info.last;
   const detections = sample.info.detections;
+  // Resolve set only: both blind answers, shown so the two interpreters can decide together.
+  const answerA = sample.info.a;
+  const answerB = sample.info.b;
 
   return (
     <>
@@ -216,6 +223,11 @@ function SamplePanel({
               last: String(last ?? first),
               n: formatNumber(Number(detections ?? 0), locale),
             })}
+          </p>
+        )}
+        {isAnswer(answerA, answers) && isAnswer(answerB, answers) && (
+          <p className="bg-muted rounded-md px-2.5 py-1.5 text-xs">
+            {t("resolveInfo", { a: t(`answer.${answerA}`), b: t(`answer.${answerB}`) })}
           </p>
         )}
         <div className={cn("grid gap-2", answers.length === 4 ? "grid-cols-2" : "grid-cols-3")}>
@@ -541,12 +553,18 @@ export function Labelling() {
                   size="sm"
                   value={setId}
                   onValueChange={chooseSet}
-                  className="flex w-full flex-wrap justify-start"
+                  className="grid w-full grid-cols-2 items-stretch"
                   aria-label={t("setLabel")}
                 >
                   {loadedSets.map((s) => (
-                    <ToggleGroupItem key={s.id} value={s.id} className="h-auto flex-1 flex-col gap-0 px-2 py-1 text-[11px]">
-                      <span className="font-medium">{t(`sets.${s.id as SetId}.name`)}</span>
+                    <ToggleGroupItem
+                      key={s.id}
+                      value={s.id}
+                      className="h-auto min-w-0 flex-col gap-0 px-2 py-1 text-[11px] whitespace-normal"
+                    >
+                      <span className="text-center leading-tight font-medium">
+                        {t(`sets.${s.id as SetId}.name`)}
+                      </span>
                       <span className="text-muted-foreground tabular-nums">
                         {formatNumber(s.progress[interpreter], locale)} / {formatNumber(s.total, locale)}
                       </span>
