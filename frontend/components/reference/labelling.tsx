@@ -360,7 +360,8 @@ export function Labelling() {
   const setId: SetId = isSetId(storedSet) && loadedSets.some((s) => s.id === storedSet)
     ? storedSet
     : ((loadedSets[0]?.id as SetId | undefined) ?? "m01");
-  const basemap: ReferenceBasemap = basemapChoice ?? (setId === "m01" ? "s2" : "imagery");
+  const basemap: ReferenceBasemap =
+    basemapChoice ?? (setId === "m01" || setId === "m01-resolve" ? "s2" : "imagery");
 
   const queryKey = useMemo(() => ["reference", setId, interpreter] as const, [setId, interpreter]);
   const set = useQuery({

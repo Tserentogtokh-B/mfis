@@ -467,6 +467,12 @@
         "criteria": "Forest: live tree canopy cover ≥ 10% in a treed patch larger than 0.5 ha (not shrubs or saxaul). Green in summer and yellow in autumn is larch; green in autumn too is pine, cedar or spruce. Burnt or cleared is \"Non-forest\". If unsure open Google Earth; otherwise \"Don't know\".",
         "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
       },
+      "m01-resolve": {
+        "name": "Pilot area — joint decision",
+        "question": "A and B disagreed. Decide together: was this 30 × 30 m square forest in summer 2025?",
+        "criteria": "Both interpreters sit together and compare Sentinel-2, Esri and Google Earth historical imagery. Same criteria as the pilot sample: live tree canopy cover ≥ 10% in a patch larger than 0.5 ha. If you cannot agree choose \"Don't know\". Save as interpreter A.",
+        "keys": "Keys: 1 forest, 0 non-forest, X don't know, ← → move"
+      },
       "m01-national-resolve": {
         "name": "National sample — joint decision",
         "question": "A and B disagreed. Decide together: was this 30 × 30 m square forest in 2025?",

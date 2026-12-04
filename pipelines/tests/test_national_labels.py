@@ -17,7 +17,9 @@ from pipelines.validation.national_labels import (
     combine,
     disputed_ids,
     final_labels,
+    resolved_id,
     status_counts,
+    write_consensus,
 )
 from pipelines.validation.national_sample import far_enough
 
@@ -42,10 +44,23 @@ def test_combine_statuses() -> None:
     assert counts == {"agreed": 1, "resolved": 1, "disputed": 1, "single": 2, "unusable": 2}
 
 
-def test_disputed_ids_only_two_valid_answers() -> None:
-    a = _s({"N1": "1", "N2": "0", "N3": "x", "N4": "1"})
-    b = _s({"N1": "0", "N2": "0", "N3": "1"})
-    assert disputed_ids(a, b) == ["N1"]
+def test_disputed_ids_differ_or_half_unknown() -> None:
+    a = _s({"N1": "1", "N2": "0", "N3": "x", "N4": "1", "N5": "x"})
+    b = _s({"N1": "0", "N2": "0", "N3": "1", "N5": "x"})
+    assert disputed_ids(a, b) == ["N1", "N3"]  # N4: B missing, N5: both unknown
+
+
+def test_resolved_ids_are_unique_per_scheme() -> None:
+    assert resolved_id("N0093") == "R0093"
+    assert resolved_id("m01-2025-0062") == "R-m01-2025-0062"
+
+
+def test_decision_on_half_unknown_sample() -> None:
+    a = _s({"P1": "x", "P2": "x"})
+    b = _s({"P1": "1", "P2": "0"})
+    out = combine(a, b, _s({"P1": "0", "P2": "x"})).set_index("sample_id")
+    assert out.loc["P1", ["label", "status"]].tolist() == ["0", "resolved"]
+    assert out.loc["P2", ["label", "status"]].tolist() == ["", "unusable"]
 
 
 def test_confidence_needs_two_interpreters_and_no_open_dispute() -> None:
@@ -107,6 +122,8 @@ def test_resolve_set_round_trip(tmp_path: Path) -> None:
     assert labels.loc["N0003", "status"] == "disputed"
     build_resolve_set(root)  # rebuilding keeps the decisions already typed
     assert pd.read_csv(dest / "interpreter_a.csv")["label"].iloc[0] == 0
+    consensus = pd.read_csv(write_consensus(root), dtype=str)
+    assert consensus[["sample_id", "label"]].values.tolist() == [["N0001", "0"]]
 
 
 def test_far_enough_drops_points_near_reference() -> None:

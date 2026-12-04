@@ -59,6 +59,13 @@ cd frontend; npx tsc --noEmit -p .; npx eslint .; npx vitest run
 (`national_labels.py --resolve-set`), дараа нь `export_reference_labels --set m01-national-resolve` →
 `national_accuracy.py`. Нөлөө нь маш их (accuracy_report «28 зөрүүтэй цэгийн нөлөө»). Нээлттэй зөрүүгүй болбол итгэл «Өндөр».
 
+Туршилтын бүсийн 40 зөрүүг «Туршилтын бүс — зөрүүг хамт шийдэх» (`m01-resolve`) багцаар мөн адил шийднэ. Дараалал:
+
+1. `export_reference_labels --set m01-resolve`
+2. `python -m pipelines.validation.national_labels --pilot` (`consensus.csv` бичнэ)
+3. `mfis.yaml`-д `m01_mapping.reference.interpreters: 2`
+4. `python -m pipelines.validation.m01_accuracy` → `manage.py load_models`
+
 ## 2. Модуль 01 — Ойн зураглал (хамгийн чухал)
 
 **Файлууд:**

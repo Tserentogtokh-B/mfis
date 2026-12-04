@@ -4,9 +4,10 @@ Every set is a blind interpretation design written by ``pipelines/validation``; 
 says where it lives under ``data/reference/`` and which answers it accepts:
 
 * ``m01`` — pilot forest map sample (forest / non-forest / not interpretable);
+* ``m01-resolve`` / ``m01-national-resolve`` — the pilot / national points where A and B
+  disagreed, decided by the two together (both answers shown;
+  ``pipelines.validation.national_labels``);
 * ``m01-national`` — national forest sample for WorldCover and the v3 map (same answers);
-* ``m01-national-resolve`` — the national points where A and B disagreed, decided by the two
-  together (both answers shown; ``pipelines.validation.national_labels``);
 * ``m01-national-train`` — training-only points in the hard strata (``split`` train; never
   used to score a map; ``national_sample.py --train``);
 * ``m03-fires`` — audit of the forest fire alert rule (DETER-style): burnt forest, fire or
@@ -49,6 +50,13 @@ def sample_sets() -> dict[str, SampleSet]:
     national_year = int(cfg.get("national_reference", {}).get("year", pilot_year))
     sets = [
         SampleSet("m01", "m01", f"m01/reference_{pilot_year}", FOREST_ANSWERS, tree_cover=True),
+        SampleSet(
+            "m01-resolve",
+            "m01",
+            f"m01/reference_{pilot_year}_resolve",
+            FOREST_ANSWERS,
+            tree_cover=True,
+        ),
         SampleSet(
             "m01-national", "m01", f"m01/national_{national_year}", FOREST_ANSWERS, tree_cover=True
         ),

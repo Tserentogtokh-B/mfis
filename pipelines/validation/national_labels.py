@@ -12,6 +12,14 @@ points together; this module turns that into a labelling set and a single label 
   joint decision.
 * :func:`final_labels` merges everything (statuses below); accuracy and the national model
   read only this table.
+* ``--pilot`` does the same for the pilot (Khentii) sample, whose second interpreter labelled
+  all 661 points on 2026-12-01 (agreement 94.2 %, 38 disputes + 2 "don't know" against an
+  answer): set ``m01-resolve`` (ids ``R-m01-…``), and the decisions are written to the pilot's
+  ``consensus.csv``, which ``m01_accuracy`` already reads. After all are decided, set
+  ``m01_mapping.reference.interpreters: 2`` and rerun ``m01_accuracy``.
+
+A sample is in the resolve set when both gave 0/1 differently or one gave 0/1 and the other
+"don't know".
 
 Status of each sample:
 
@@ -26,6 +34,8 @@ Usage::
 
     python -m pipelines.validation.national_labels                 # status + disagreements.csv
     python -m pipelines.validation.national_labels --resolve-set   # (re)write the resolve set
+    python -m pipelines.validation.national_labels --pilot --resolve-set
+    python -m pipelines.validation.national_labels --pilot         # + consensus.csv
 """
 
 from __future__ import annotations
@@ -38,6 +48,7 @@ from typing import Any
 
 import pandas as pd
 
+from pipelines.common.config import load_config, reference_dir
 from pipelines.validation.national_sample import out_dir
 from pipelines.validation.reference_sample import write_blind_sheet
 
@@ -58,14 +69,19 @@ def _sheet(path: Path) -> pd.Series:
 
 
 def disputed_ids(a: pd.Series, b: pd.Series) -> list[str]:
-    """Samples both interpreters answered 0/1 differently (sorted)."""
-    both = a.isin(VALID) & b.reindex(a.index).isin(VALID)
-    return sorted(str(i) for i in a.index[both & (a != b.reindex(a.index))])
+    """Samples to decide together (sorted): both answered 0/1 differently, or one answered
+    0/1 and the other "don't know" (``x``)."""
+    bb = b.reindex(a.index).fillna("")
+    a_ok, b_ok = a.isin(VALID), bb.isin(VALID)
+    differ = a_ok & b_ok & (a != bb)
+    half = (a_ok & (bb == "x")) | (b_ok & (a == "x"))
+    return sorted(str(i) for i in a.index[differ | half])
 
 
 def resolved_id(source_id: str) -> str:
-    """Id of a disputed sample in the resolve set (``N0093`` -> ``R0093``)."""
-    return "R" + source_id[1:]
+    """Id of a disputed sample in the resolve set (``N0093`` -> ``R0093``; pilot ids such as
+    ``m01-2025-0062`` -> ``R-m01-2025-0062``). Ids are unique across all sets."""
+    return "R" + source_id[1:] if source_id[:1] == "N" else "R-" + source_id
 
 
 def combine(a: pd.Series, b: pd.Series, decision: pd.Series) -> pd.DataFrame:
@@ -91,18 +107,48 @@ def combine(a: pd.Series, b: pd.Series, decision: pd.Series) -> pd.DataFrame:
     single = a_ok ^ b_ok
     out.loc[single, "label"] = out.loc[single, "a"].where(a_ok[single], out.loc[single, "b"])
     out.loc[single, "status"] = "single"
+    single_decided = single & out["decision"].isin([*VALID, "x"])  # one said "don't know"
+    out.loc[single_decided, "label"] = out.loc[single_decided, "decision"].where(
+        out.loc[single_decided, "decision"] != "x", ""
+    )
+    out.loc[single_decided, "status"] = out.loc[single_decided, "decision"].map(
+        {"0": "resolved", "1": "resolved", "x": "unusable"}
+    )
     out.index.name = "sample_id"
     return out.reset_index()
 
 
+def decisions(root: Path) -> pd.Series:
+    """Joint decisions keyed by the original sample id (empty where not decided)."""
+    dest = resolve_dir(root)
+    if not (dest / "key.csv").exists():
+        return pd.Series(dtype="string")
+    key = pd.read_csv(dest / "key.csv", dtype={"sample_id": "string", "source_id": "string"})
+    joint = _sheet(dest / "interpreter_a.csv")
+    source = key.set_index("sample_id")["source_id"]
+    return pd.Series(
+        {str(source[k]): v for k, v in joint.items() if k in source.index}, dtype="string"
+    )
+
+
 def final_labels(root: Path | None = None) -> pd.DataFrame:
-    """Final label table of the national sample (see the module docstring for statuses)."""
+    """Final label table of a two-interpreter sample (see the module docstring for statuses)."""
     root = out_dir() if root is None else root
     a = _sheet(root / "interpreter_a.csv")
     b = _sheet(root / "interpreter_b.csv")
-    joint = _sheet(resolve_dir(root) / "interpreter_a.csv")
-    decision = pd.Series({"N" + str(k)[1:]: v for k, v in joint.items()}, dtype="string")
-    return combine(a, b, decision)
+    return combine(a, b, decisions(root))
+
+
+def write_consensus(root: Path) -> Path:
+    """Pilot: the joint decisions as ``consensus.csv`` (read by ``m01_accuracy``)."""
+    rows = [
+        {"sample_id": sid, "label": v, "reason": "joint A+B decision (resolve set)"}
+        for sid, v in decisions(root).items()
+        if v in (*VALID, "x")
+    ]
+    path = root / "consensus.csv"
+    pd.DataFrame(rows, columns=["sample_id", "label", "reason"]).to_csv(path, index=False)
+    return path
 
 
 def status_counts(labels: pd.DataFrame) -> dict[str, int]:
@@ -115,7 +161,8 @@ def status_counts(labels: pd.DataFrame) -> dict[str, int]:
 def write_disagreements(root: Path, labels: pd.DataFrame) -> Path:
     """``disagreements.csv``: every A/B dispute with the joint decision (if made)."""
     key = pd.read_csv(root / "key.csv", dtype={"sample_id": "string"})
-    rows = labels[labels["status"].isin(["resolved", "disputed"])]
+    by_id = labels.set_index("sample_id")
+    rows = labels[labels["sample_id"].isin(disputed_ids(by_id["a"], by_id["b"]))]
     rows = rows.merge(key[["sample_id", "lon", "lat"]], on="sample_id")
     path = root / "disagreements.csv"
     rows.rename(columns={"a": "label_a", "b": "label_b", "decision": "resolved"})[
@@ -156,7 +203,10 @@ def build_resolve_set(root: Path | None = None) -> dict[str, Any]:
                 name = resolved_id(sid) + src.name[len(sid) :]
                 shutil.copyfile(src, dest / "chips" / name)
                 chips.append({"kind": c["kind"], "file": name})
-        public[resolved_id(sid)] = {"chips": chips, "info": {"a": a[sid], "b": b[sid]}}
+        public[resolved_id(sid)] = {
+            "chips": chips,
+            "info": {"a": str(a.get(sid, "")), "b": str(b.get(sid, ""))},
+        }
     (dest / "public.json").write_text(json.dumps(public, indent=1) + "\n", encoding="utf-8")
     design = json.loads((root / "design.json").read_text(encoding="utf-8"))
     (dest / "design.json").write_text(
@@ -178,17 +228,29 @@ def build_resolve_set(root: Path | None = None) -> dict[str, Any]:
     return {"folder": str(dest), "disputed": len(ids)}
 
 
+def pilot_dir() -> Path:
+    """Folder of the pilot (Khentii) reference sample."""
+    year = int(load_config()["m01_mapping"]["feature_year"])
+    return reference_dir() / "m01" / f"reference_{year}"
+
+
 def main() -> None:
     """CLI entry point."""
-    parser = argparse.ArgumentParser(description="National reference labels (A, B, joint)")
+    parser = argparse.ArgumentParser(description="Reference labels (A, B, joint decision)")
     parser.add_argument("--resolve-set", action="store_true", help="write the resolve set")
+    parser.add_argument("--pilot", action="store_true", help="the pilot sample, not national")
     args = parser.parse_args()
-    root = out_dir()
+    root = pilot_dir() if args.pilot else out_dir()
     if args.resolve_set:
         print(json.dumps(build_resolve_set(root), indent=2))
     labels = final_labels(root)
-    path = write_disagreements(root, labels)
-    print(json.dumps({"status": status_counts(labels), "disagreements": str(path)}, indent=2))
+    out: dict[str, Any] = {
+        "status": status_counts(labels),
+        "disagreements": str(write_disagreements(root, labels)),
+    }
+    if args.pilot and decisions(root).isin([*VALID, "x"]).any():
+        out["consensus"] = str(write_consensus(root))
+    print(json.dumps(out, indent=2))
 
 
 if __name__ == "__main__":

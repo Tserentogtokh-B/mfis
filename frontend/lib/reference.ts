@@ -24,6 +24,7 @@ export function nextUnlabelled(samples: readonly ReferenceSample[], from: number
 /** Labelling sets served by the backend (apps.analysis.sample_sets), in display order. */
 export const SET_IDS = [
   "m01",
+  "m01-resolve",
   "m01-national",
   "m01-national-resolve",
   "m01-national-train",

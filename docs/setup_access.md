@@ -39,6 +39,10 @@ docker compose run --rm pipelines earthengine authenticate --auth_mode=notebook
 3. Гарч ирсэн **authorization code**-ийг хуулж терминалд буулгаад Enter.
 4. Token `.secrets/earthengine/credentials`-д хадгалагдана (git-д орохгүй).
 
+**Token хүчингүй болох.** 2026-11-26-нд авсан token 2026-12-03-нд «invalid_grant: Token has been expired or revoked» алдаа өгсөн
+(ойролцоогоор 7 хоног). Тэр үед scheduler-ийн FWI шинэчлэл болон GEE шаардлагатай pipeline зогсоно (`data/live/status.json`-ийн `fwi.error`).
+Дээрх командыг дахин ажиллуулж шинэчилнэ. Удаан хугацаанд хүнгүй ажиллуулах бол доорх service account-ыг ашиглана.
+
 ## 2. NASA FIRMS MAP_KEY (≈2 минут)
 
 1. https://firms.modaps.eosdis.nasa.gov/api/map_key/ → и-мэйл хаягаа оруулж **Get MAP_KEY**.
