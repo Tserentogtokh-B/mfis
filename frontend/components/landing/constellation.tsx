@@ -52,6 +52,7 @@ function FlyingPhoto({ photo, progress, alt }: { photo: Photo; progress: MotionV
 /** Closing section: the photo field, then the call to action into the dashboard. */
 export function Constellation({ onEnter }: { onEnter: (href: string) => void }) {
   const t = useTranslations("landing.gallery");
+  const credit = t("credit");
   const reduced = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
@@ -85,7 +86,7 @@ export function Constellation({ onEnter }: { onEnter: (href: string) => void }) 
           {t("glossary")}
         </Link>
       </div>
-      <p className="text-muted-foreground text-[11px]">{t("credit")}</p>
+      {credit && <p className="text-muted-foreground text-[11px]">{credit}</p>}
     </div>
   );
 

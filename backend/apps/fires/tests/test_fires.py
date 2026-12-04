@@ -37,6 +37,9 @@ def test_fires_filters(api: APIClient) -> None:
     assert len(all_fires["features"]) == 2
     assert len(api.get("/api/v1/fires", {"bbox": "110,48,111,49"}).json()["features"]) == 1
     assert len(api.get("/api/v1/fires", {"in_forest": "true"}).json()["features"]) == 1
+    outside = api.get("/api/v1/fires", {"in_forest": "false"}).json()["features"]
+    assert outside and all(not f["properties"]["in_forest"] for f in outside)
+    assert api.get("/api/v1/fires", {"in_forest": "invalid"}).status_code == 400
     dated = api.get("/api/v1/fires", {"from": "2025-04-11", "to": "2025-04-30"}).json()
     assert len(dated["features"]) == 1
 
@@ -47,6 +50,7 @@ def test_fires_filters(api: APIClient) -> None:
         ({"bbox": "1,2,3"}, "bad_bbox"),
         ({"bbox": "5,5,1,1"}, "bad_bbox"),
         ({"from": "x"}, "bad_date"),
+        ({"from": "2025-02-30"}, "bad_date"),
     ],
 )
 def test_fires_bad_params(api: APIClient, params: dict[str, str], code: str) -> None:

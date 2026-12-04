@@ -22,13 +22,14 @@ import {
   unitLabel,
 } from "@/lib/format";
 import { fireRadius, fitProjection, niceTicks, outlinePath } from "@/lib/landing";
+import { FIRMS_POINT } from "@/lib/palettes";
 import { useDatasetLabel, useFireStatus, useLiveFires } from "@/lib/queries";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
-const VERMILLION = "#D55E00"; // Okabe–Ito; FIRMS points (CLAUDE.md §6.3)
-const AMBER = "#E69F00";
+const VERMILLION = FIRMS_POINT.color;
+const AMBER = FIRMS_POINT.other;
 
 function Chapter({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
   return (
@@ -297,7 +298,7 @@ export function FiresChapter({ data }: { data: NationalStats }) {
   const t = useTranslations("landing");
   const locale = useAppLocale();
   const status = useFireStatus();
-  const fires = useLiveFires(168, true);
+  const fires = useLiveFires(168, true, true);
   const reduced = useReducedMotion();
   const outline = data.outline;
   const { projection, path } = useMemo(() => {
@@ -306,14 +307,9 @@ export function FiresChapter({ data }: { data: NationalStats }) {
     return { projection: proj, path: outlinePath(polygons, proj) };
   }, [outline]);
   const feed = status.data?.firms;
-  const age = feed?.fetched_at && status.data
-    ? Date.parse(status.data.now) - Date.parse(feed.fetched_at)
-    : NaN;
-  const counts = !status.isError && feed?.ok && age >= 0 && age <= 45 * 60_000
-    ? status.data?.counts
-    : undefined;
+  const counts = status.freshCounts;
   const forestWeek = counts && formatNumber(counts.week_forest, locale);
-  const features = fires.data?.features ?? [];
+  const features = counts && !fires.isError ? fires.data?.features ?? [] : [];
   return (
     <Chapter id="fires">
       <ChapterLabel n={3} label={t("fires.kicker")} />
@@ -332,7 +328,7 @@ export function FiresChapter({ data }: { data: NationalStats }) {
               })}
             </p>
           )}
-          {status.data?.latest_detection && (
+          {counts && status.data?.latest_detection && (
             <p className="text-muted-foreground flex items-center gap-2 text-sm">
               <span className="relative inline-flex size-2.5" aria-hidden>
                 <span className="live-ping absolute inset-0 rounded-full" style={{ background: VERMILLION }} />
@@ -354,6 +350,7 @@ export function FiresChapter({ data }: { data: NationalStats }) {
           </ul>
         </Rise>
         <figure className="relative">
+          {counts && fires.isError && <p>{t("unavailable")}</p>}
           {projection.height > 0 && (
             <svg viewBox={`0 0 ${projection.width} ${projection.height}`} className="w-full" role="img" aria-label={t("fires.map")}>
               <motion.path
@@ -375,13 +372,14 @@ export function FiresChapter({ data }: { data: NationalStats }) {
                 return (
                   <motion.g
                     key={f.id}
+                    data-in-forest={forest}
                     initial={reduced ? false : { opacity: 0, scale: 0 }}
                     whileInView={{ opacity: 1, scale: 1 }}
                     viewport={{ once: true }}
                     transition={{ duration: 0.5, delay: 1.2 + Math.min(i, 120) * 0.012 }}
                     style={{ transformOrigin: `${x}px ${y}px` }}
                   >
-                    {fresh && !reduced && (
+                    {forest && fresh && !reduced && (
                       <circle cx={x} cy={y} r={r} fill={VERMILLION} className="svg-ping" style={{ transformOrigin: `${x}px ${y}px` }} />
                     )}
                     <circle

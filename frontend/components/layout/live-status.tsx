@@ -9,9 +9,6 @@ import { useFireStatus } from "@/lib/queries";
 import { useAppLocale } from "@/lib/use-app-locale";
 import { cn } from "@/lib/utils";
 
-/** Minutes after which the feed counts as delayed (three scheduler intervals). */
-const STALE_MIN = 45;
-
 const TICK_MS = 30_000;
 
 function subscribeClock(onTick: () => void): () => void {
@@ -39,8 +36,7 @@ export function LiveStatus({ className }: { className?: string }) {
   const now = useNow();
   const firms = status.data?.firms;
   const fetched = firms?.fetched_at ?? null;
-  const ageMin = fetched && now ? (now - Date.parse(fetched)) / 60_000 : Infinity;
-  const state = !firms || firms.ok === false ? "offline" : ageMin > STALE_MIN ? "stale" : "ok";
+  const state = status.feedState;
   const ago = fetched && now
     ? formatAgo(fetched, now, {
         justNow: t("justNow"),
@@ -48,7 +44,7 @@ export function LiveStatus({ className }: { className?: string }) {
         hours: (n) => t("hoursAgo", { n }),
       })
     : "—";
-  const counts = status.data?.counts;
+  const counts = status.freshCounts;
   return (
     <Tooltip>
       <TooltipTrigger asChild>

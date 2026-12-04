@@ -522,8 +522,8 @@ export const api = {
     request(`/aoi/${aoiId}/report?locale=${locale}`, ReportJobSchema, { method: "POST" }),
   reportJob: (jobId: number, signal?: AbortSignal) =>
     request(`/jobs/${jobId}`, ReportJobSchema, { signal }),
-  liveFires: (hours: number, signal?: AbortSignal) =>
-    request(`/fires/live?hours=${hours}`, LiveFiresSchema, { signal }),
+  liveFires: (hours: number, includeAll: boolean, signal?: AbortSignal) =>
+    request(`/fires/live?hours=${hours}${includeAll ? "&all=true" : ""}`, LiveFiresSchema, { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),
   nationalStats: (signal?: AbortSignal) =>
     request("/stats/national", NationalStatsSchema, { signal }),

@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MapLayer } from "@/lib/api";
 import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, RANGE_LEGENDS, type ClassEntry } from "@/lib/catalog";
-import { AOI_STYLE, LIVE_FIRE, sampleRamp } from "@/lib/palettes";
+import { AOI_STYLE, FIRMS_POINT, LIVE_FIRE, sampleRamp } from "@/lib/palettes";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
 import { PilotWarning } from "@/components/panels/model-brief";
@@ -47,7 +47,7 @@ export function LiveFiresDetail() {
   const t = useTranslations();
   const locale = useAppLocale();
   const status = useFireStatus();
-  const counts = status.data?.counts;
+  const counts = status.freshCounts;
   return (
     <div className="bg-muted/50 mx-1 mt-1 mb-2 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
       <ul className="flex flex-col gap-1">
@@ -91,8 +91,18 @@ export function FiresDetail() {
               all: formatNumber(counts.all, locale),
               forest: formatNumber(counts.forest, locale),
             })
-          : t("legend.firesNone", { year })}
+          : summary.data && !summary.isError ? t("legend.firesNone", { year }) : t("landing.unavailable")}
       </p>
+      <ul className="flex flex-col gap-1">
+        <li className="flex items-center gap-2">
+          <span aria-hidden className="size-3 rounded-full border border-white" style={{ background: FIRMS_POINT.color }} />
+          {t("landing.fires.legendForest")}
+        </li>
+        <li className="flex items-center gap-2">
+          <span aria-hidden className="size-3 rounded-full border-2" style={{ borderColor: FIRMS_POINT.other }} />
+          {t("landing.fires.legendOther")}
+        </li>
+      </ul>
       <p className="text-muted-foreground leading-snug">{t("legend.firmsNote")}</p>
       <p className="text-muted-foreground border-t pt-1.5 leading-snug">
         © NASA FIRMS (LANCE / EOSDIS) · {summary.data?.sources.join(", ")}

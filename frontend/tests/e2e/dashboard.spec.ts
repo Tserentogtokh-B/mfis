@@ -16,7 +16,7 @@ test.describe("dashboard", () => {
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByRole("button", { name: "Сонгосон бүс рүү томруулах" })).toBeEnabled();
     await expect(
-      page.getByText("Энэ нь шийдвэр дэмжих төсөл бөгөөд албан ёсны ой зохион байгуулалтын төлөвлөгөө биш."),
+      page.getByText("Энэ нь шийдэл гаргахад туслах төсөл бөгөөд албан ёсны ой зохион байгуулалтын төлөвлөгөө биш."),
     ).toBeVisible();
   });
 
@@ -123,5 +123,5 @@ test("active fires list the selected year's detections (when loaded)", async ({ 
   await page.goto("/mn/dashboard");
   await toggleLayer(page, "Идэвхтэй гал (FIRMS)");
   await expect(page.getByText(/2025 он: .* илрэл|2025 онд илрэл бүртгэгдээгүй/)).toBeVisible();
-  await expect(page.getByText(/NASA FIRMS \(LANCE \/ EOSDIS\)/).first()).toBeVisible();
+  await expect(page.getByText(/^© NASA FIRMS \(LANCE \/ EOSDIS\) · VIIRS/)).toBeVisible();
 });

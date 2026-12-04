@@ -17,6 +17,7 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
  */
 export function Hero({ ready }: { ready: boolean }) {
   const t = useTranslations("landing.hero");
+  const photoCaption = t("photo");
   const reduced = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -64,8 +65,9 @@ export function Hero({ ready }: { ready: boolean }) {
       <motion.div
         className="hero-photo absolute inset-0 -z-20 will-change-transform"
         style={{ scale: photoScale }}
-        role="img"
-        aria-label={t("photo")}
+        role={photoCaption ? "img" : undefined}
+        aria-label={photoCaption || undefined}
+        aria-hidden={!photoCaption}
       />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/40 via-black/5 to-black/65" aria-hidden />
 
@@ -127,8 +129,8 @@ export function Hero({ ready }: { ready: boolean }) {
       </motion.div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-5 flex items-end justify-between px-6 text-[11px] tracking-[0.2em] text-white/80 uppercase sm:px-10">
-        <span className="hidden sm:inline">{t("photo")}</span>
-        <span className="inline-flex items-center gap-2">
+        {photoCaption && <span className="hidden sm:inline">{photoCaption}</span>}
+        <span className="ml-auto inline-flex items-center gap-2">
           {t("scroll")}
           <ArrowDown className="scroll-cue size-3.5" aria-hidden />
         </span>

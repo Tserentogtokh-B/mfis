@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import timedelta
 from typing import Any
 
@@ -178,10 +179,15 @@ class FireListView(generics.ListAPIView[FireEvent]):
             qs = qs.filter(geom__intersects=parse_bbox(params["bbox"]))
         for key, lookup in (("from", "acq_datetime__date__gte"), ("to", "acq_datetime__date__lte")):
             if params.get(key):
-                day = parse_date(params[key])
+                day = None
+                with suppress(ValueError):
+                    day = parse_date(params[key])
                 if day is None:
                     raise DomainError("bad_date", f"{key} must be YYYY-MM-DD")
                 qs = qs.filter(**{lookup: day})
-        if params.get("in_forest") in {"true", "1"}:
-            qs = qs.filter(in_forest=True)
+        if "in_forest" in params:
+            value = params["in_forest"].lower()
+            if value not in {"true", "false", "1", "0"}:
+                raise DomainError("bad_in_forest", "in_forest must be true or false")
+            qs = qs.filter(in_forest=value in {"true", "1"})
         return qs[:MAX_FEATURES]

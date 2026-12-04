@@ -26,7 +26,7 @@ test.describe("landing", () => {
       await expect(page.locator("#trust").getByText(/95% CI/).first()).toBeAttached();
     }
     await expect(
-      page.getByText("Энэ нь шийдвэр дэмжих төсөл бөгөөд албан ёсны ой зохион байгуулалтын төлөвлөгөө биш."),
+      page.getByText("Энэ нь шийдэл гаргахад туслах төсөл бөгөөд албан ёсны ой зохион байгуулалтын төлөвлөгөө биш."),
     ).toBeAttached();
   });
 

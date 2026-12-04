@@ -17,7 +17,7 @@ export const queryKeys = {
   layers: ["layers"] as const,
   fireSummary: ["fire-summary"] as const,
   fireStatus: ["fire-status"] as const,
-  liveFires: (hours: number) => ["live-fires", hours] as const,
+  liveFires: (hours: number, includeAll: boolean) => ["live-fires", hours, includeAll] as const,
   glossary: ["glossary"] as const,
   nationalStats: ["national-stats"] as const,
 };
@@ -122,19 +122,26 @@ export function usePdfReport() {
 
 /** Freshness of the near-real-time fire feed, polled every minute. */
 export function useFireStatus() {
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.fireStatus,
     queryFn: ({ signal }) => api.fireStatus(signal),
     refetchInterval: LIVE_REFRESH_MS,
     refetchOnWindowFocus: true,
   });
+  const feed = query.data?.firms;
+  const age = feed?.fetched_at && query.data
+    ? Date.parse(query.data.now) - Date.parse(feed.fetched_at)
+    : NaN;
+  const feedState = query.isError || !feed?.ok ? "offline"
+    : age >= 0 && age <= 45 * 60_000 ? "ok" : "stale";
+  return { ...query, feedState, freshCounts: feedState === "ok" ? query.data?.counts : undefined };
 }
 
 /** Detections of the last ``hours`` hours for the live map layer, polled every minute. */
-export function useLiveFires(hours: number, enabled: boolean) {
+export function useLiveFires(hours: number, enabled: boolean, includeAll = false) {
   return useQuery({
-    queryKey: queryKeys.liveFires(hours),
-    queryFn: ({ signal }) => api.liveFires(hours, signal),
+    queryKey: queryKeys.liveFires(hours, includeAll),
+    queryFn: ({ signal }) => api.liveFires(hours, includeAll, signal),
     refetchInterval: LIVE_REFRESH_MS,
     refetchOnWindowFocus: true,
     enabled,

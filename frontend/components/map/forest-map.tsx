@@ -457,9 +457,9 @@ export default function ForestMap() {
               filter={["==", ["slice", ["to-string", ["get", "acq_datetime"]], 0, 4], String(year)]}
               paint={{
                 "circle-color": FIRMS_POINT.color,
-                "circle-stroke-color": FIRMS_POINT.stroke,
-                "circle-stroke-width": 0.8,
-                "circle-opacity": 0.85,
+                "circle-stroke-color": ["case", ["==", ["get", "in_forest"], true], FIRMS_POINT.stroke, FIRMS_POINT.other],
+                "circle-stroke-width": 1.2,
+                "circle-opacity": ["case", ["==", ["get", "in_forest"], true], 0.85, 0],
                 "circle-radius": [
                   "interpolate",
                   ["linear"],

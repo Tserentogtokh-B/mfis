@@ -77,7 +77,7 @@ export const COLORMAPS = {
   biomass: "viridis",
 } as const;
 
-export const FIRMS_POINT = { color: "#D55E00", stroke: "#FFFFFF" } as const;
+export const FIRMS_POINT = { color: "#D55E00", stroke: "#FFFFFF", other: "#E69F00" } as const;
 
 /** Live (NRT) detections: same vermillion, brighter halo for the last 24 hours. */
 export const LIVE_FIRE = { color: "#D55E00", fresh: "#FF7A1A", halo: "#FDBA74" } as const;
