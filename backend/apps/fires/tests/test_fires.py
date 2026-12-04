@@ -38,7 +38,7 @@ def test_fires_filters(api: APIClient) -> None:
     assert len(api.get("/api/v1/fires", {"bbox": "110,48,111,49"}).json()["features"]) == 1
     assert len(api.get("/api/v1/fires", {"in_forest": "true"}).json()["features"]) == 1
     outside = api.get("/api/v1/fires", {"in_forest": "false"}).json()["features"]
-    assert outside and all(not f["properties"]["in_forest"] for f in outside)
+    assert [f["properties"]["in_forest"] for f in outside] == [False]
     assert api.get("/api/v1/fires", {"in_forest": "invalid"}).status_code == 400
     dated = api.get("/api/v1/fires", {"from": "2025-04-11", "to": "2025-04-30"}).json()
     assert len(dated["features"]) == 1
