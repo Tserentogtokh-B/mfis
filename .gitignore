@@ -52,3 +52,6 @@ Thumbs.db
 notebooks/.ipynb_checkpoints/
 backend/media/
 backend/staticfiles/
+
+# server-local extra Caddy sites
+deploy/sites/*.caddy

@@ -15,3 +15,6 @@
 		reverse_proxy frontend:3000
 	}
 }
+
+# Other sites on this server (e.g. Belchika) — one file per site in deploy/sites/*.caddy (not in git).
+import /etc/caddy/sites/*.caddy

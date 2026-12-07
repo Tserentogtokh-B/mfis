@@ -13,6 +13,7 @@ services:
       MFIS_DOMAIN: ${MFIS_DOMAIN:?set MFIS_DOMAIN in .env}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/sites:/etc/caddy/sites:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
