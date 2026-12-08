@@ -55,3 +55,7 @@ backend/staticfiles/
 
 # server-local extra Caddy sites
 deploy/sites/*.caddy
+
+# --- local-only notes (server details, report drafts) ---
+report/
+docs/*.local.md

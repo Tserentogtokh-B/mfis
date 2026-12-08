@@ -172,5 +172,6 @@ docs/        methods, data_sources (автомат), licenses, accuracy_report, 
 
 ## Лиценз, эх сурвалж
 
+Кодын лиценз: [MIT](LICENSE). Өгөгдөл тус бүр өөрийн эх сурвалжийн лицензтэй (доорх холбоос).
 Зөвхөн үнэгүй, нээлттэй өгөгдөл. Заавал харуулах эшлэл: [docs/data_sources.md](docs/data_sources.md),
 сангийн лиценз: [docs/licenses.md](docs/licenses.md).
