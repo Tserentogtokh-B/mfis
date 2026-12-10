@@ -637,5 +637,161 @@
       "title": "Mongolian Forest Intelligence System",
       "attribution": "Contains modified Copernicus Sentinel data; ESA WorldCover; Hansen et al. (2013); NASA FIRMS; ERA5-Land (C3S); © OpenStreetMap contributors."
     }
+  },
+  "layerInfo": {
+    "button": "About the “{name}” layer",
+    "what": "What it shows",
+    "colors": "Colours",
+    "source": "Source",
+    "own": "Computed by MFIS",
+    "ready": "Ready-made product",
+    "resolution": "Resolution",
+    "years": "Years",
+    "metres": "{approx, select, yes {≈ } other {}}{value} m",
+    "km": "{approx, select, yes {≈ } other {}}{value} km",
+    "timelineYear": "Changes with the year slider at the bottom: shows the selected year’s map.",
+    "timelineUpTo": "Changes with the year slider at the bottom: shows every change up to the selected year.",
+    "pending": "Coming soon",
+    "lowConfidencePixels": "Low-confidence pixels (grey hatching)",
+    "items": {
+      "aoi": {
+        "what": "Outline of the area selected on the map. Every number in the cards on the right is for this area.",
+        "line": "Selected area boundary",
+        "source": "An aimag or soum picked in search (geoBoundaries) or a polygon you drew"
+      },
+      "boundaries": {
+        "what": "Administrative boundaries of aimags and soums. Soum lines appear when you zoom in.",
+        "aimag": "Aimag boundary",
+        "sum": "Soum boundary",
+        "source": "geoBoundaries gbOpen: aimags © OpenStreetMap (ODbL), soums NSO / OCHA (CC BY 3.0 IGO); Cyrillic names OpenStreetMap"
+      },
+      "s2-truecolor": {
+        "what": "A plain colour image from space: the median of cloud-free summer 2025 observations (16 Jun–31 Aug).",
+        "colors": "Natural colours: dark green is forest, light green steppe and meadows, brown-grey soil, rock and roads, dark blue water.",
+        "source": "Sentinel-2 L2A (ESA Copernicus); clouds removed with Cloud Score+, composite made by MFIS"
+      },
+      "hillshade": {
+        "what": "Shading that makes mountains and valleys look three-dimensional, lit from the north-west (315°, 45° above the horizon).",
+        "low": "Dark: slopes facing away from the light",
+        "high": "Light: slopes facing the light",
+        "source": "Computed by MFIS from the Copernicus DEM GLO-30 elevation model"
+      },
+      "national-tree-cover": {
+        "what": "Land with trees across the country: the share of ESA WorldCover “tree” pixels in each 30 × 30 m cell. Cells below 10% are not shown.",
+        "source": "ESA WorldCover v200 (2021), 10 m classes turned into a 30 m share",
+        "note": "On the national reference sample it found only 63.5% of real forest: it misses ~36% of forest, mostly sparse larch."
+      },
+      "forest-mask": {
+        "what": "MFIS forest / non-forest map (pilot area). A 30 × 30 m cell is “forest” when tree crowns cover at least 10% of it.",
+        "source": "Random Forest on 2025 Sentinel-2 and the AlphaEarth embedding; 92.1% accuracy on 659 human-labelled points",
+        "note": "Only the 2025 map exists so far, so the year slider does not change it."
+      },
+      "ndvi-summer": {
+        "what": "An index (0–1) of how green and dense the vegetation is: the median image of that year’s summer (16 Jun–31 Aug).",
+        "low": "Dark purple: little vegetation (soil, rock, water)",
+        "high": "Yellow: dense green vegetation",
+        "source": "From Sentinel-2 (2019–2025); 2017–2018 from Landsat 8 calibrated to Sentinel-2",
+        "note": "Hatched pixels had fewer than 3 clear summer observations."
+      },
+      "tree-species": {
+        "what": "Map of tree species: larch, Scots pine, Siberian pine, spruce/fir and birch.",
+        "source": "Planned: Random Forest on seasonal Sentinel-2 images (MFIS)",
+        "note": "Coming soon: not computed yet while ground-truth species labels are awaited."
+      },
+      "national-loss-year": {
+        "what": "30 m cells where trees were completely removed (stand-replacement) and the year it happened, nationwide.",
+        "low": "Dark: early years (2001)",
+        "high": "Light yellow: recent years (2025)",
+        "source": "Hansen GFC v1.13 (UMD / Google / USGS / NASA)",
+        "note": "Forest that survived a fire or was only partly damaged is not included, so loss is underestimated."
+      },
+      "disturbance-year": {
+        "what": "Year of the largest forest disturbance found by LandTrendr in the 1999–2025 Landsat summer NBR series. It also detects partial degradation, not only complete loss.",
+        "low": "Dark: early years (2000)",
+        "high": "Light yellow: recent years (2025)",
+        "source": "LandTrendr (Kennedy et al., 2010), Landsat 5/7/8/9 C2 L2 (MFIS)",
+        "note": "No module 02 reference sample yet, so its accuracy has not been measured."
+      },
+      "loss-year": {
+        "what": "30 m cells in the pilot area where trees were completely removed, and the year (reference layer).",
+        "low": "Dark: early years (2001)",
+        "high": "Light yellow: recent years (2025)",
+        "source": "Hansen GFC v1.13 (UMD / Google / USGS / NASA)",
+        "note": "Complete loss only; areas are not reported by counting pixels."
+      },
+      "burn-year": {
+        "what": "Burned land mapped with Landsat and the year it last burned, nationwide.",
+        "low": "Dark: early years (2001)",
+        "high": "Light yellow: recent years (2021)",
+        "source": "GABAM (Long et al., 2019): the 30 m product on a ≈ 90 m grid",
+        "note": "Ends in 2021; it caught only ~56% of VIIRS forest fire detections."
+      },
+      "burn-severity": {
+        "what": "How badly the forest burned, from the change in Landsat NBR between the summers before and after the fire (dNBR).",
+        "source": "Landsat C2 L2 (MFIS); Key & Benson (2006) thresholds 0.10, 0.27, 0.44, 0.66",
+        "note": "Only for years with large fires. Not checked against field measurements (CBI)."
+      },
+      "live-fires": {
+        "what": "Fires detected in forest by satellite (VIIRS) in the last 7 days. Permanent heat sources such as mines and power plants are removed.",
+        "source": "NASA FIRMS VIIRS NRT (NOAA-20/21); forest filter by MFIS, refreshed every 15 minutes",
+        "note": "Appears ~3 hours after the satellite passes. Fires under cloud or smoke may be missed."
+      },
+      "fwi-latest": {
+        "what": "Weather conditions for fires to start and spread (Canadian FWI index), computed daily from noon temperature, humidity, wind and rainfall.",
+        "source": "Computed by MFIS with xclim on ERA5-Land (Copernicus C3S); class thresholds JRC EFFIS / GWIS",
+        "note": "Shows the latest day of the fire season; the date is in the map legend."
+      },
+      "fire-danger-daily": {
+        "what": "Today’s fire danger in the pilot area: combines how easily the forest burns (susceptibility) with the day’s FWI class.",
+        "source": "MFIS: class = ⌈(susceptibility class + FWI class) / 2⌉",
+        "note": "The susceptibility model has “Low” confidence, so do not use this layer alone for decisions."
+      },
+      "fire-susceptibility": {
+        "what": "How easily forest catches fire, in 5 classes: a probability from 12 features — terrain, tree cover, previous-summer NDVI/NDMI, April–July climate (temperature, rainfall, soil moisture) and distance to roads and settlements.",
+        "source": "XGBoost (MFIS) trained on MODIS burned-area labels 2001–2023 around Khentii, Selenge and Töv",
+        "note": "On 2024–2026 fires AUC 0.68, and 0.16 in the pilot area alone. Use it together with live fires and FWI."
+      },
+      "active-fires": {
+        "what": "Fires detected by satellite (VIIRS) in the selected year, from the archive since 2012.",
+        "source": "NASA FIRMS VIIRS (archive and near real time); forest / non-forest split by MFIS"
+      },
+      "health-z": {
+        "what": "How far forest NDVI in that year’s summer 16-day windows departs from the 2019–2023 average, in standard deviations (z). Negative means weaker vegetation than usual (stress).",
+        "source": "Sentinel-2 16-day NDVI, 60 m; baseline 2019–2023 (MFIS)",
+        "note": "Not checked on the ground against pest-control areas."
+      },
+      "health-trend": {
+        "what": "Whether summer NDVI decreased or increased significantly over 2019–2025 (Theil–Sen slope, Mann–Kendall test, p < 0.05).",
+        "source": "Sentinel-2 summer NDVI 2019–2025 (MFIS)"
+      },
+      "suitability": {
+        "what": "How suitable land is for tree planting, as a 0–1 index combining soil, climate and slope criteria with AHP weights.",
+        "low": "Light: low suitability",
+        "high": "Dark green: high suitability",
+        "source": "Planned: SoilGrids, ERA5-Land, Copernicus DEM (MFIS)",
+        "note": "Postponed: waiting for AHP weights, fuzzy thresholds and the tree species map."
+      },
+      "biomass": {
+        "what": "Above-ground dry tree biomass (Mg/ha, i.e. tonnes per hectare) in the pilot area’s forest.",
+        "low": "Dark purple: 0 Mg/ha",
+        "high": "Yellow: 160 Mg/ha or more",
+        "source": "XGBoost (MFIS) trained on GEDI L4A lidar footprints, predicted from Sentinel-2 and terrain",
+        "note": "R² 0.69 on 10 km blocks; weak for single points (R² 0.19)."
+      },
+      "biomass-cci": {
+        "what": "Global above-ground biomass product (Mg/ha), 2022, nationwide.",
+        "low": "Dark purple: 0 Mg/ha",
+        "high": "Yellow: 150 Mg/ha or more",
+        "source": "ESA CCI Biomass v6.0 (Santoro & Cartus 2025): 100 m on a ≈ 90 m grid",
+        "note": "In the pilot area it shows only ~50% of GEDI values, so use it for comparison only."
+      },
+      "canopy-height": {
+        "what": "Tree canopy height (m), 2020: 10 m heights averaged over ≈ 90 m cells, nationwide.",
+        "low": "Dark purple: low (0 m is not shown)",
+        "high": "Yellow: 30 m or taller",
+        "source": "ETH Global Canopy Height 2020 (Lang et al., 2023): Sentinel-2 and GEDI",
+        "note": "Against GEDI in the pilot area: bias −0.7 m, RMSE 3.4 m; not used for figures."
+      }
+    }
   }
 }

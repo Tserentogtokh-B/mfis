@@ -2,13 +2,23 @@
 
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
 
+import { LayerInfoButton } from "@/components/panels/layer-info";
 import { LegendSwatch } from "@/components/panels/legend";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MapLayer } from "@/lib/api";
-import { CLASS_LEGENDS, MODULE_CATALOG, RAMPS, RANGE_LEGENDS, type ClassEntry } from "@/lib/catalog";
+import {
+  CLASS_LEGENDS,
+  CONTEXT_LAYER_INFO,
+  MODULE_CATALOG,
+  RAMPS,
+  RANGE_LEGENDS,
+  type ClassEntry,
+  type LayerInfo,
+} from "@/lib/catalog";
 import { AOI_STYLE, FIRMS_POINT, LIVE_FIRE, sampleRamp } from "@/lib/palettes";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { groupBySlug, pickLayer, yearRange } from "@/lib/layers";
@@ -359,6 +369,7 @@ export function LayerPanelContent({
   className?: string;
 }) {
   const t = useTranslations();
+  const uid = useId();
   const showBoundaries = useDashboard((s) => s.showBoundaries);
   const setShowBoundaries = useDashboard((s) => s.setShowBoundaries);
   const active = useDashboard((s) => s.activeLayers);
@@ -368,6 +379,17 @@ export function LayerPanelContent({
   const firesReady = (fireSummary.data?.total ?? 0) > 0;
   const year = useDashboard((s) => s.year);
   const available = groupBySlug(layers.data ?? []);
+  // One description open at a time: opening another closes the previous one.
+  const [openInfo, setOpenInfo] = useState<string | null>(null);
+  const infoButton = (key: string, name: string, info: LayerInfo) => (
+    <LayerInfoButton
+      name={name}
+      info={info}
+      open={openInfo === key}
+      onOpenChange={(open) => setOpenInfo((current) => (open ? key : current === key ? null : current))}
+    />
+  );
+  const switchId = (key: string) => `${uid}-layer-${key}`;
 
   return (
     <div className={cn("flex flex-col gap-5 p-3", className)}>
@@ -375,27 +397,35 @@ export function LayerPanelContent({
         <h3 id="ctx-layers" className="text-muted-foreground px-1 pb-1 text-[11px] font-semibold tracking-wide uppercase">
           {t("layers.context")}
         </h3>
-        <div className="flex items-center gap-3 rounded-lg px-1 py-1.5">
-          <span
-            aria-hidden
-            className="h-2.5 w-12 rounded-[3px] border-2"
-            style={{ borderColor: AOI_STYLE.line, background: `${AOI_STYLE.line}12` }}
-          />
-          <span className="flex-1">{t("layers.aoi")}</span>
-          <Switch checked disabled aria-label={t("layers.aoi")} />
+        <div className="flex items-center gap-1 rounded-lg px-1 py-1">
+          <span className="flex flex-1 items-center gap-3 py-0.5">
+            <span
+              aria-hidden
+              className="h-2.5 w-12 rounded-[3px] border-2"
+              style={{ borderColor: AOI_STYLE.line, background: `${AOI_STYLE.line}12` }}
+            />
+            <span className="flex-1">{t("layers.aoi")}</span>
+          </span>
+          {infoButton("aoi", t("layers.aoi"), CONTEXT_LAYER_INFO.aoi)}
+          <Switch checked disabled aria-label={t("layers.aoi")} className="ml-1" />
         </div>
-        <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
-          <span
-            aria-hidden
-            className="h-0 w-12 border-t border-dashed border-zinc-500 dark:border-zinc-400"
-          />
-          <span className="flex-1">{t("layers.boundaries")}</span>
+        <div className="hover:bg-accent flex items-center gap-1 rounded-lg px-1 py-1">
+          <label htmlFor={switchId("boundaries")} className="flex flex-1 cursor-pointer items-center gap-3 py-0.5">
+            <span
+              aria-hidden
+              className="h-0 w-12 border-t border-dashed border-zinc-500 dark:border-zinc-400"
+            />
+            <span className="flex-1">{t("layers.boundaries")}</span>
+          </label>
+          {infoButton("boundaries", t("layers.boundaries"), CONTEXT_LAYER_INFO.boundaries)}
           <Switch
+            id={switchId("boundaries")}
             checked={showBoundaries}
             onCheckedChange={setShowBoundaries}
             aria-label={t("layers.boundaries")}
+            className="ml-1"
           />
-        </label>
+        </div>
         {BASE_LAYERS.map(({ slug, swatch }) => {
           const choice = pickLayer(available.get(slug), year);
           if (!choice.layer) return null;
@@ -405,18 +435,23 @@ export function LayerPanelContent({
               : t("layers.hillshade");
           return (
             <div key={slug} className="flex flex-col">
-              <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
-                <span
-                  aria-hidden
-                  className={cn("h-2.5 w-12 rounded-[3px] ring-1 ring-black/10 dark:ring-white/15", swatch)}
-                />
-                <span className="flex-1">{label}</span>
+              <div className="hover:bg-accent flex items-center gap-1 rounded-lg px-1 py-1">
+                <label htmlFor={switchId(slug)} className="flex flex-1 cursor-pointer items-center gap-3 py-0.5">
+                  <span
+                    aria-hidden
+                    className={cn("h-2.5 w-12 rounded-[3px] ring-1 ring-black/10 dark:ring-white/15", swatch)}
+                  />
+                  <span className="flex-1">{label}</span>
+                </label>
+                {infoButton(slug, label, CONTEXT_LAYER_INFO[slug])}
                 <Switch
+                  id={switchId(slug)}
                   checked={active.includes(slug)}
                   onCheckedChange={() => toggleLayer(slug)}
                   aria-label={label}
+                  className="ml-1"
                 />
-              </label>
+              </div>
               {active.includes(slug) && (
                 <p className="text-muted-foreground mx-1 mb-1 text-[11px] leading-snug">
                   © {choice.layer.source_attribution}
@@ -462,11 +497,11 @@ export function LayerPanelContent({
                 const isLive = spec.slug === LIVE_SLUG;
                 if (!records && !(isFires && firesReady) && !isLive) {
                   return (
-                    <li key={spec.slug}>
+                    <li key={spec.slug} className="flex items-center gap-1">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <div
-                            className="text-foreground/60 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3"
+                            className="text-foreground/60 focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3"
                             tabIndex={0}
                           >
                             {label}
@@ -476,16 +511,29 @@ export function LayerPanelContent({
                           {t("layers.notReadyHint")}
                         </TooltipContent>
                       </Tooltip>
+                      {infoButton(spec.slug, name, spec.info)}
                     </li>
                   );
                 }
                 const on = active.includes(spec.slug);
                 return (
                   <li key={spec.slug} className="flex flex-col">
-                    <label className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 font-medium">
-                      {label}
-                      <Switch checked={on} onCheckedChange={() => toggleLayer(spec.slug)} aria-label={name} />
-                    </label>
+                    <div className="hover:bg-accent flex items-center gap-1 rounded-lg px-1 py-1 font-medium">
+                      <label
+                        htmlFor={switchId(spec.slug)}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-0.5"
+                      >
+                        {label}
+                      </label>
+                      {infoButton(spec.slug, name, spec.info)}
+                      <Switch
+                        id={switchId(spec.slug)}
+                        checked={on}
+                        onCheckedChange={() => toggleLayer(spec.slug)}
+                        aria-label={name}
+                        className="ml-1"
+                      />
+                    </div>
                     {on &&
                       details &&
                       (isFires ? (

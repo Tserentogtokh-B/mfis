@@ -45,6 +45,26 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("button", { name: "PDF татах" }).first()).toBeEnabled();
   });
 
+  test("layer descriptions open from «?» without switching the layer", async ({ page }) => {
+    await page.goto("/mn/dashboard");
+    await page.getByRole("button", { name: /Давхаргууд/ }).click();
+    const boundaries = page.getByRole("switch", { name: "Аймаг, сумын хил" });
+    const before = await boundaries.getAttribute("aria-checked");
+    const help = page.getByRole("button", { name: "«Аймаг, сумын хил» давхаргын тайлбар" });
+    await help.click();
+    const info = page.getByRole("dialog", { name: "«Аймаг, сумын хил» давхаргын тайлбар" });
+    await expect(info.getByText("Юуг харуулдаг")).toBeVisible();
+    await expect(info.getByText("Бэлэн бүтээгдэхүүн")).toBeVisible();
+    await expect(boundaries).toHaveAttribute("aria-checked", before ?? "");
+    // Another «?» replaces it (one description at a time); Esc closes it, the menu stays.
+    await page.getByRole("button", { name: "«Ойн маск (30 м)» давхаргын тайлбар" }).click();
+    await expect(page.getByRole("dialog", { name: /давхаргын тайлбар/ })).toHaveCount(1);
+    await expect(page.getByRole("dialog", { name: "«Ойн маск (30 м)» давхаргын тайлбар" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: /давхаргын тайлбар/ })).toHaveCount(0);
+    await expect(boundaries).toBeVisible();
+  });
+
   test("region search selects a sum", async ({ page }) => {
     await page.goto("/mn/dashboard");
     await expect(page.getByRole("heading", { name: "Хэнтий — туршилтын бүс" })).toBeVisible();
