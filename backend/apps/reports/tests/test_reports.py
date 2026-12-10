@@ -98,3 +98,14 @@ def test_build_report_task_marks_done(api: APIClient, tmp_path: Path, settings: 
     resp = api.get(f"/api/v1/reports/{report.pk}/pdf")
     assert resp.status_code == 200
     assert resp["Content-Type"] == "application/pdf"
+    assert resp["Content-Disposition"].startswith("attachment;")
+
+
+def test_download_url_keeps_https_behind_the_proxy(api: APIClient, settings: Any) -> None:
+    """Caddy ends TLS: the link must stay https or the browser blocks the download."""
+    settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    aoi_id = api.post("/api/v1/aoi", {"geometry": square(110, 48, 0.2)}, format="json").json()["id"]
+    report = Report.objects.create(aoi_id=aoi_id, locale="mn", status=Report.Status.DONE)
+    job = api.get(f"/api/v1/jobs/{report.pk}", HTTP_X_FORWARDED_PROTO="https").json()
+    assert job["download_url"].startswith("https://")
+    assert job["download_url"].endswith(f"/api/v1/reports/{report.pk}/pdf")

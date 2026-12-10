@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { api, ApiError, type AdminUnit } from "./api";
 import { LIVE_REFRESH_MS } from "./config";
+import { saveBlob } from "./download";
 import { useDashboard } from "./store";
 
 export const queryKeys = {
@@ -95,8 +96,10 @@ const REPORT_POLL_MS = 1500;
 const REPORT_TIMEOUT_MS = 120_000;
 
 /**
- * Module 07 PDF: queue the job, poll it until done, then start the download.
- * Resolves with the download URL; rejects with an ApiError on failure or timeout.
+ * Module 07 PDF: queue the job, poll it until done, then save the file to the computer.
+ * The PDF is fetched from the API origin (not the job's absolute ``download_url``, whose scheme
+ * depends on the proxy) and saved through a blob link. Resolves with the saved file name;
+ * rejects with an ApiError on failure or timeout.
  */
 export function usePdfReport() {
   return useMutation({
@@ -108,14 +111,11 @@ export function usePdfReport() {
         await new Promise((resolve) => setTimeout(resolve, REPORT_POLL_MS));
         job = await api.reportJob(job.job_id);
       }
-      if (job.status !== "done" || !job.download_url) throw new ApiError(500, "report_failed");
-      const link = document.createElement("a");
-      link.href = job.download_url;
-      link.rel = "noopener";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      return job.download_url;
+      if (job.status !== "done") throw new ApiError(500, "report_failed");
+      const { blob, filename } = await api.reportPdf(job.job_id);
+      const name = filename ?? `MFIS_report_${aoiId}.pdf`;
+      saveBlob(blob, name);
+      return name;
     },
   });
 }

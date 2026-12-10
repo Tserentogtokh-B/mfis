@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { API_URL } from "./config";
+import { filenameFromDisposition } from "./download";
 
 // ------------------------------------------------------------------ schemas
 
@@ -472,6 +473,21 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
   if (!resp.ok) throw new ApiError(resp.status, resp.status === 404 ? "not_found" : "server_error");
 }
 
+/** Binary download through the same API origin as every other call (https on the public site). */
+async function requestFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_URL}${path}`);
+  } catch {
+    throw new ApiError(0, "network_error");
+  }
+  if (!resp.ok) throw new ApiError(resp.status, resp.status === 404 ? "not_found" : "server_error");
+  return {
+    blob: await resp.blob(),
+    filename: filenameFromDisposition(resp.headers.get("Content-Disposition")),
+  };
+}
+
 async function request<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -522,6 +538,7 @@ export const api = {
     request(`/aoi/${aoiId}/report?locale=${locale}`, ReportJobSchema, { method: "POST" }),
   reportJob: (jobId: number, signal?: AbortSignal) =>
     request(`/jobs/${jobId}`, ReportJobSchema, { signal }),
+  reportPdf: (jobId: number) => requestFile(`/reports/${jobId}/pdf`),
   liveFires: (hours: number, includeAll: boolean, signal?: AbortSignal) =>
     request(`/fires/live?hours=${hours}${includeAll ? "&all=true" : ""}`, LiveFiresSchema, { signal }),
   fireSummary: (signal?: AbortSignal) => request("/fires/summary", FireSummarySchema, { signal }),

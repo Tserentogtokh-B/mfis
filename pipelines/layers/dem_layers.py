@@ -30,6 +30,7 @@ from pipelines.common.grid import Grid, grid_for
 from pipelines.gee.download import download
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
+from pipelines.layers.mask_cogs import clip_to_extent
 
 log = logging.getLogger("dem_layers")
 
@@ -105,7 +106,9 @@ def build() -> LayerRecord:
     hs = download(img, grid, ["hillshade"], dtype="uint8", nodata=HILLSHADE_NODATA)[0]
     hs[hs == 0] = 1  # keep genuine black shade distinct from nodata
     rel = "m01/hillshade_glo30.tif"
-    dest = write_cog(hs, grid.transform, crs, cog_dir() / rel, nodata=HILLSHADE_NODATA)
+    dest = clip_to_extent(
+        write_cog(hs, grid.transform, crs, cog_dir() / rel, nodata=HILLSHADE_NODATA)
+    )
     return LayerRecord(
         module="m01",
         slug="hillshade",

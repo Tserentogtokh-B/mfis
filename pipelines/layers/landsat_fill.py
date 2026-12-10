@@ -38,6 +38,7 @@ from pipelines.gee.s2 import seasons
 from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
+from pipelines.layers.mask_cogs import clip_to_extent
 from pipelines.layers.s2_layers import (
     FETCH_NODATA,
     INT16_NODATA,
@@ -200,6 +201,7 @@ def build_fill_year(
         overview_resampling="average",
         tags={"sensor": "Landsat 8 OLI", "calibration": f"a={fit.a:.5f} b={fit.b:.5f}"},
     )
+    clip_to_extent(dest)  # the grid is the AOI's bounding box
     ds = load_datasets()["landsat_c2_l2"]
     start, end = seasons()["summer"].dates(year)
     return LayerRecord(

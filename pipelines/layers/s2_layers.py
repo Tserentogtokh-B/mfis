@@ -33,6 +33,7 @@ from pipelines.gee.s2 import seasonal_composite, seasons
 from pipelines.gee.s2_availability import aoi_geometry
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
+from pipelines.layers.mask_cogs import clip_to_extent
 
 log = logging.getLogger("s2_layers")
 
@@ -106,6 +107,7 @@ def build_ndvi(year: int) -> LayerRecord:
         overview_resampling="average",
         tags={"scale_factor_band1": "0.0001", "season": season.name, "year": str(year)},
     )
+    clip_to_extent(dest)  # the download grid is the AOI's bounding box
     start, end = season.dates(year)
     return LayerRecord(
         module="m01",
@@ -167,6 +169,7 @@ def build_truecolor() -> LayerRecord:
         band_names=["red", "green", "blue"],
         overview_resampling="average",
     )
+    clip_to_extent(dest)
     start, end = season.dates(year)
     return LayerRecord(
         module="m01",

@@ -47,6 +47,15 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:3000")
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
+# The browser reads the PDF file name from this header on the cross-origin API (local dev).
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
+
+# Behind Caddy (docker-compose.prod.yml) TLS ends at the proxy, which forwards the original
+# scheme. Trusting it makes absolute URLs such as the PDF download link https: an http link on
+# the https site is a mixed-content download that browsers block. Only enable this when the
+# backend port is reachable through the proxy alone (it is bound to 127.0.0.1).
+if env_bool("DJANGO_BEHIND_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

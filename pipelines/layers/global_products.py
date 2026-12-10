@@ -32,6 +32,7 @@ from pipelines.common.config import load_config, load_datasets
 from pipelines.gee.download import download
 from pipelines.gee.session import initialize
 from pipelines.layers.cog import LayerRecord, cog_dir, sha256_file, update_manifest, write_cog
+from pipelines.layers.mask_cogs import clip_to_extent
 from pipelines.layers.terrain import national_dem_grid
 
 log = logging.getLogger("global_products")
@@ -86,6 +87,7 @@ def canopy_height() -> LayerRecord:
         overview_resampling="average",
         tags={"source": "ETH Global Canopy Height 2020 (Lang et al. 2023)", "unit": "m"},
     )
+    clip_to_extent(dest)  # downloaded on Mongolia's bounding box
     vmax = int(str(_cfg()["canopy_height_max_m"]))
     return LayerRecord(
         module="m06",
@@ -156,6 +158,7 @@ def biomass_cci() -> LayerRecord:
         overview_resampling="average",
         tags={"source": f"ESA CCI Biomass v6.0 {year}", "unit": "Mg/ha"},
     )
+    clip_to_extent(dest)
     vmax = int(str(_cfg()["biomass_max_mg_ha"]))
     return LayerRecord(
         module="m06",
@@ -228,6 +231,7 @@ def burn_year() -> LayerRecord:
         overview_resampling="nearest",
         tags={"source": f"GABAM {first}-{last}", "value": "year - 2000"},
     )
+    clip_to_extent(dest)  # also rebuilds overviews with "average" (mask_cogs.TARGETS)
     return LayerRecord(
         module="m02",
         slug="burn-year",
